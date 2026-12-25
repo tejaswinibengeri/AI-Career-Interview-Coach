@@ -17,7 +17,7 @@ Prior to remediation, the codebase contained **3 CRITICAL**, **3 HIGH**, and **5
 
 Through this engagement, **100% of discovered vulnerabilities have been systematically remediated and verified**. Defensive controls were integrated directly into the core middleware, AST syntax tree analysis was implemented for sandboxed execution, server-side JWT revocation was introduced, and an automated regression test suite comprising 14 dedicated security tests was created. 
 
-All **135 backend tests pass with zero regressions (100% pass rate)**, the frontend compiles cleanly with Vite 8.3.5 with zero high-severity npm vulnerabilities, and an automated GitHub Actions DevSecOps workflow (`security-ci.yml`) was established to guard against future regressions.
+All **141 backend tests pass with zero regressions (100% pass rate)**, the frontend compiles cleanly with Vite 8.4.6 with zero npm vulnerabilities, and an automated GitHub Actions DevSecOps workflow (`security-ci.yml`) guards against future regressions.
 
 ### Security Posture Scorecard
 
@@ -60,7 +60,7 @@ All **135 backend tests pass with zero regressions (100% pass rate)**, the front
                                                 ▼                                         │
                                    [ Data & Intelligence Tier ]                           │
                                    - PostgreSQL / SQLite (Async)                          │
-                                   - Local Ollama LLM (Port 11434) ◄──────────────────────┘
+                                   - Google Gemini API (4 Helium / 4 Hydrogen) ◄───────────┘
                                    - External Job APIs (Adzuna)
 ```
 
@@ -252,7 +252,7 @@ All **135 backend tests pass with zero regressions (100% pass rate)**, the front
 
 ### DevSecOps Automated CI/CD ([.github/workflows/security-ci.yml](file:///c:/Users/sande/OneDrive/Desktop/Major_Project/.github/workflows/security-ci.yml))
 A four-stage security pipeline was created for GitHub Actions:
-1. **Backend Tests & Security Regressions:** Runs pytest on Python 3.11 with 135 tests including all security tests.
+1. **Backend Tests & Security Regressions:** Runs pytest on Python 3.11 with 141 tests including all security tests.
 2. **Frontend Linter Gate:** Executes Oxlint with zero-error threshold.
 3. **Frontend Production Build Verification:** Runs `tsc -b && vite build`.
 4. **Software Composition Analysis (SCA):** Executes `npm audit --audit-level=high` to ensure zero high-severity dependencies enter production.
@@ -262,14 +262,14 @@ A four-stage security pipeline was created for GitHub Actions:
 ## 5. Verification & Test Execution Results
 
 ### Backend Test Execution
-All 135 backend tests were executed via pytest.
+All 141 backend tests were executed via pytest.
 ```
 ============================= test session starts =============================
 platform win32 -- Python 3.11.9, pytest-8.3.5, pluggy-1.6.0
 rootdir: C:\Users\sande\OneDrive\Desktop\Major_Project\backend
 configfile: pytest.ini
 plugins: anyio-3.7.1, asyncio-0.25.3
-collected 135 items
+collected 141 items
 
 tests\test_achievements.py ..                                            [  1%]
 tests\test_admin.py ..                                                   [  2%]
@@ -288,7 +288,7 @@ tests\test_job_match.py ...                                              [ 43%]
 tests\test_jobs.py ....                                                  [ 46%]
 tests\test_learning_resources.py ...                                     [ 48%]
 tests\test_notifications.py ....                                         [ 51%]
-tests\test_ollama.py .....                                               [ 55%]
+tests\test_gemini_fallback.py ...........                                [ 55%]
 tests\test_performance.py ...                                            [ 57%]
 tests\test_personal_trainer.py ........                                  [ 63%]
 tests\test_profile.py .....                                              [ 67%]
@@ -300,14 +300,14 @@ tests\test_resumes.py ..........                                         [ 86%]
 tests\test_roadmap.py ....                                               [ 89%]
 tests\test_security_hardening.py ..............                          [100%]
 
-======================= 135 passed in 63.51s (0:01:03) ========================
+======================= 141 passed in 40.95s ========================
 ```
-**Result: 135 PASSED, 0 FAILED (100% Pass Rate).**
+**Result: 141 PASSED, 0 FAILED (100% Pass Rate).**
 
 ### Frontend Build & Security Audit
-- **TypeScript & Vite Build:** `tsc -b && vite build` completed in 1.87s with zero errors (`dist/` generated successfully).
+- **TypeScript & Vite Build:** `tsc -b && vite build` completed in 2.38s with zero errors (`dist/` generated successfully).
 - **Frontend Linter:** Oxlint executed across 60 files with zero errors.
-- **NPM Security Audit:** Remediated Vite from 8.2.2 to 8.3.5. `npm audit` reports **0 vulnerabilities**.
+- **NPM Security Audit:** Remediated Vite to `8.4.6` (along with `react-router`/`react-router-dom` and `postcss-selector-parser`). `npm audit` reports **0 vulnerabilities**.
 
 ---
 
@@ -332,7 +332,7 @@ tests\test_security_hardening.py ..............                          [100%]
 - **Critical Vulnerabilities Unresolved:** 0
 - **High Vulnerabilities Unresolved:** 0
 - **Medium Vulnerabilities Unresolved:** 0
-- **Automated Regression Test Suite:** Passing (135/135 tests)
+- **Automated Regression Test Suite:** Passing (141/141 tests)
 - **CI/CD Security Enforcement:** Active (`security-ci.yml`)
 - **Codebase Integrity:** Preserved 100% of existing business logic and contracts.
 

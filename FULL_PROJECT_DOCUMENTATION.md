@@ -6,7 +6,7 @@
 ## 1. Executive Summary & Problem Formulation
 
 ### 1.1 Product Identity
-**Placement AI** (also identified as **AI Career & Interview Coach** or **CareerCoachAI**) is an enterprise-grade, offline-capable, full-stack career acceleration and interview preparation platform. It is engineered to bridge the gap between academic preparation and competitive technical hiring for software engineering, data science, DevOps, and cloud computing roles.
+**Placement AI** (also identified as **AI Career & Interview Coach** or **CareerCoachAI**) is an enterprise-grade, full-stack career acceleration and interview preparation platform powered by **Google Gemini** (`gemini-4-helium` → `gemini-4-hydrogen`). It is engineered to bridge the gap between academic preparation and competitive technical hiring for software engineering, data science, DevOps, and cloud computing roles.
 
 ### 1.2 Core Problem Statement
 Traditional placement preparation is fragmented:
@@ -44,7 +44,7 @@ Traditional placement preparation is fragmented:
 | **python-docx** | `1.2.*` | Microsoft Word (`.docx`) XML unpacker and paragraph/table text extractor. |
 | **python-jose** | `3.3.* [cryptography]` | Cryptographic library implementing JSON Web Signature (JWS) and JWT encoding/decoding. |
 | **passlib** | `1.7.* [bcrypt]` | Password hashing framework utilizing salted blowfish password hashing. |
-| **httpx** | `0.28.*` | Fully asynchronous HTTP client utilizing connection pooling to interact with Ollama and the Adzuna Job API. |
+| **httpx** | `0.28.*` | Fully asynchronous HTTP client utilizing connection pooling to interact with the Google Gemini API and the Adzuna Job API. |
 | **aiosmtplib** | `5.1.*` | Non-blocking asynchronous SMTP client supporting SSL/TLS and STARTTLS for automated email delivery. |
 | **APScheduler** | `3.11.*` | Asynchronous In-Process Cron Scheduler (`AsyncIOScheduler`) driving daily morning and evening notifications. |
 | **pytest & pytest-asyncio** | `pytest 8.3.*`, `pytest-asyncio 0.25.*` | Asynchronous unit and integration test suite executing against in-memory SQLite fixtures. |
@@ -54,7 +54,7 @@ Traditional placement preparation is fragmented:
 |---|---|---|
 | **React** | `19.2.*` | Modern declarative user interface library utilizing concurrent rendering and React Hooks. |
 | **TypeScript** | `~6.0 / 5.8` | Strictly-typed static analysis enforcing interfaces for all API contracts and component props. |
-| **Vite** | `8.2.*` | Ultra-fast ESM-based frontend bundler and development server featuring Hot Module Replacement (HMR). |
+| **Vite** | `8.4.6` | Ultra-fast ESM-based frontend bundler and development server featuring Hot Module Replacement (HMR). |
 | **React Router** | `react-router-dom 7.3.*` | Client-side declarative routing system managing navigation, protected route guards, and URL parameters. |
 | **Tailwind CSS** | `3.4.*` | Utility-first CSS styling framework compiled with PostCSS and Autoprefixer; configured with dark mode surfaces and glassmorphic elevation tokens. |
 | **Web Speech API** | Native Browser API | Client-side hardware integration: `SpeechRecognition` (voice-to-text) and `speechSynthesis` (text-to-speech) for realistic mock interviews. |
@@ -141,7 +141,7 @@ When matching a candidate resume against a live Job Description (JD):
 ---
 
 ### 3.5 Algorithm 5: Mock Interview 6-Metric Evaluation Rubric
-When an interview answer is submitted, Ollama evaluates it against a 6-dimensional rubric (clamped $0–100$):
+When an interview answer is submitted, Google Gemini evaluates it against a 6-dimensional rubric (clamped $0–100$):
 1. **Technical Correctness ($s_1$):** Accuracy of technical facts, algorithms, and design choices.
 2. **Relevance ($s_2$):** How directly the answer addresses the prompt without tangent deviation.
 3. **Completeness ($s_3$):** Coverage of edge cases, trade-offs, and underlying mechanisms.
@@ -239,8 +239,8 @@ To prevent redundant GPU inference, `LLMResponseCache` implements an LRU cache w
 1. Cache key derivation:
    $$\text{Key} = \text{SHA-256}\big(\text{model} \,||\, \text{prompt} \,||\, \text{sorted(kwargs)}\big)$$
 2. Expiration: Default TTL = 1800 seconds (30 minutes). Max capacity = 500 entries.
-3. Cold-Start Pre-Warming:
-   On application startup, a background coroutine sends `{"prompt": "ping", "num_predict": 1, "keep_alive": "60m"}` to Ollama, pinning model weights in VRAM for instant subsequent inferences.
+3. Cooldown Circuit Breaker:
+   When a Gemini model times out (`12s`) or returns `404`/`429`/`503`, it enters a temporary cooldown (`180s` for timeouts/404s, `30s` for transient `429`/`503` spikes) so subsequent requests route straight to the healthy fallback model.
 
 ---
 
@@ -279,16 +279,16 @@ To prevent redundant GPU inference, `LLMResponseCache` implements an LRU cache w
 │              │                         │                                │
 │              ▼                         ▼                                │
 │  ┌───────────────────────┐ ┌─────────────────────────────────────────┐  │
-│  │   SQLAlchemy 2.0 ORM  │ │   Local AI Layer (OllamaProvider)       │  │
-│  │ (Async Engine & Pool) │ │ - SHA-256 LRU Cache  - JSON Auto-Repair │  │
+│  │   SQLAlchemy 2.0 ORM  │ │   Cloud AI Layer (GeminiProvider)       │  │
+│  │ (Async Engine & Pool) │ │ - Cooldown Breaker  - JSON Auto-Repair  │  │
 │  └───────────┬───────────┘ └───────────────────┬─────────────────────┘  │
 └──────────────┼─────────────────────────────────┼────────────────────────┘
-               │                                 │ Local HTTP
+               │                                 │ HTTPS REST
                ▼                                 ▼
 ┌──────────────────────────────┐  ┌──────────────────────────────────────┐
-│  DATABASE STORAGE            │  │  LOCAL OLLAMA ENGINE (:11434)        │
-│  - SQLite (career_coach.db)  │  │  - Model: llama3.2:3b / llama3       │
-│  - or PostgreSQL 16 (Docker) │  │  - Zero Cloud Costs & Zero Leakage   │
+│  DATABASE STORAGE            │  │  GOOGLE GEMINI API                   │
+│  - SQLite (career_coach.db)  │  │  - Primary: gemini-4-helium          │
+│  - or PostgreSQL 16 (Docker) │  │  - Fallback: gemini-4-hydrogen       │
 └──────────────────────────────┘  └──────────────────────────────────────┘
 ```
 
@@ -497,7 +497,7 @@ To prevent redundant GPU inference, `LLMResponseCache` implements an LRU cache w
 - `GET /api/v1/readiness` — Compute composite hiring readiness score
 
 ### 7.8 System & Administration
-- `GET /api/v1/health` — Probes database and Ollama AI runtime status
+- `GET /api/v1/health` — Probes database and Google Gemini AI status (`ai`, `ai_provider`, `ai_model`, `ai_fallback_chain`)
 - `GET /api/v1/admin/statistics` — Real database counts across all user activities
 - `GET /api/v1/admin/users` — User management directory (role modification and deactivation)
 
@@ -523,7 +523,7 @@ To prevent redundant GPU inference, `LLMResponseCache` implements an LRU cache w
 ### 9.1 Environment Prerequisites
 - **Node.js:** v18+ (Tested on v24.11.1)
 - **Python:** v3.10+ (Tested on v3.11.9)
-- **Ollama (Optional but recommended):** Download from [ollama.com](https://ollama.com) and pull `llama3.2:3b`.
+- **Google Gemini API Key:** Free key from [Google AI Studio](https://aistudio.google.com/apikey) (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-4-helium`, `GEMINI_FALLBACK_MODELS=gemini-4-hydrogen`).
 
 ### 9.2 Launching the Application
 - **Windows (1-Click):** Double-click `run.bat` or run `node scripts/run.js`.
