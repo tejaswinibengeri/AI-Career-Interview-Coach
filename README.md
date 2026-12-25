@@ -747,10 +747,9 @@ docker-compose ps
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `10080` (7 days) | Integer | Access token lifespan before required reauthentication |
 | `RATE_LIMIT_ENABLED` | `true` | Boolean | Activates sliding-window per-IP rate limiting middleware |
 | `MAX_REQUEST_BODY_BYTES` | `2097152` (2 MB) | Integer | Maximum permissible request body size for JSON payloads |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | URL | Local inference gateway endpoint |
-| `OLLAMA_MODEL` | `llama3.2:3b` | String | Active open-weights model identifier |
-| `GEMINI_API_KEY` | *(Empty / Optional)* | Secret | Google Gemini API key. When set, powers Gemini 3.8 Flash |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | String | Active Gemini model identifier |
+| `GEMINI_API_KEY` | *(Required)* | Secret | Google Gemini API key powering all AI features |
+| `GEMINI_MODEL` | `gemini-4-helium` | String | Primary Gemini model identifier |
+| `GEMINI_FALLBACK_MODELS` | `gemini-4-hydrogen,gemini-3.5-flash-lite` | String | Comma-separated Gemini fallback models |
 | `ADZUNA_APP_ID` | `your_adzuna_app_id` | String | Adzuna live job market API client ID |
 | `ADZUNA_APP_KEY` | `your_adzuna_app_key` | Secret | Adzuna live job market API client secret |
 | `SMTP_ENABLED` | `false` (`true` in prod) | Boolean | Toggles background automated email scheduling |

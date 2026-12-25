@@ -1,6 +1,6 @@
 """
 AI Resume Analysis & ATS evaluation service.
-Integrates with OllamaProvider to evaluate actual user resume text,
+Integrates with GeminiProvider to evaluate actual user resume text,
 applies a transparent weighted rubric for ATS scores, and validates all AI outputs via Pydantic.
 """
 
@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import RESUME_ANALYSIS_SYSTEM_PROMPT
 from app.models.resume import Resume, ResumeVersion
 from app.models.resume_analysis import ResumeAnalysis, ResumeSkill
 from app.models.user import User
@@ -181,12 +182,12 @@ async def analyze_user_resume(
     force: bool = False,
     ai_provider: AIProvider | None = None,
 ) -> ResumeAnalysis:
-    """Perform AI analysis on user's resume text using Ollama.
+    """Perform AI analysis on user's resume text using Gemini.
 
     Validates output via Pydantic and computes a transparent ATS score.
 
     Raises:
-        AppException: 400 if resume text is empty, 503 if Ollama is down, 502 if AI output is invalid.
+        AppException: 400 if resume text is empty, 503 if Gemini is down, 502 if AI output is invalid.
     """
     resume = await get_user_resume_by_id(db, user_id=user.id, resume_id=resume_id)
 
@@ -230,17 +231,18 @@ async def analyze_user_resume(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=RESUME_ANALYSIS_SYSTEM_PROMPT,
             format="json",
-            options={"num_predict": 3500, "num_ctx": 4096, "temperature": 0.2},
+            options={"num_predict": 2500, "num_ctx": 4096, "temperature": 0.15},
         )
     except ConnectionError as exc:
-        logger.warning("Ollama connection failed during resume analysis: %s", exc)
+        logger.warning("Gemini connection failed during resume analysis: %s", exc)
         raise AppException(
-            message="AI Analysis Service (Ollama) is currently unavailable. Please ensure Ollama is running.",
+            message=f"AI Analysis Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:
-        logger.error("Ollama generation failed during resume analysis: %s", exc)
+        logger.error("Gemini generation failed during resume analysis: %s", exc)
         raise AppException(
             message=f"AI provider analysis error: {exc}",
             status_code=502,

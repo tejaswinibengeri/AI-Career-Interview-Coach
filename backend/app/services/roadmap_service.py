@@ -1,6 +1,6 @@
 """
 Personalized Career Roadmap Service.
-Uses Ollama AI to generate step-by-step learning roadmaps based on user profile,
+Uses Gemini AI to generate step-by-step learning roadmaps based on user profile,
 resume analysis, and skill gaps, and tracks milestone progress.
 """
 
@@ -12,8 +12,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import ROADMAP_SYSTEM_PROMPT
 from app.models.career import CareerGoal, Occupation, SkillGapReport
 from app.models.roadmap import Roadmap, RoadmapItem, RoadmapProgress
 from app.models.user import User
@@ -290,7 +291,7 @@ async def generate_user_roadmap(
     custom_query: str | None = None,
     ai_provider: AIProvider | None = None,
 ) -> RoadmapResponse:
-    """Generate personalized career roadmap using Ollama AI and user state or custom search prompt."""
+    """Generate personalized career roadmap using Gemini AI and user state or custom search prompt."""
     if custom_query and custom_query.strip():
         target_role_title = custom_query.strip()
         occupation = None
@@ -339,10 +340,11 @@ async def generate_user_roadmap(
         raw_response = await asyncio.wait_for(
             provider.generate(
                 prompt,
+                system_prompt=ROADMAP_SYSTEM_PROMPT,
                 format="json",
-                options={"num_predict": 1200, "num_ctx": 4096, "temperature": 0.2},
+                options={"num_predict": 1600, "num_ctx": 4096, "temperature": 0.2},
             ),
-            timeout=90.0,
+            timeout=50.0,
         )
         from app.integrations.ai.json_utils import extract_and_parse_json
         parsed = extract_and_parse_json(raw_response)
@@ -357,15 +359,15 @@ async def generate_user_roadmap(
                     items=valid_items,
                 )
     except ConnectionError as exc:
-        logger.warning("Ollama connection failed during roadmap generation: %s", exc)
+        logger.warning("Gemini connection failed during roadmap generation: %s", exc)
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Please ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except asyncio.TimeoutError as exc:
-        logger.warning("Ollama roadmap call timed out, delivering curated high-speed roadmap: %s", exc)
+        logger.warning("Gemini roadmap call timed out, delivering curated high-speed roadmap: %s", exc)
     except Exception as exc:
-        logger.warning("Ollama roadmap generation had an issue, creating curated structured roadmap: %s", exc)
+        logger.warning("Gemini roadmap generation had an issue, creating curated structured roadmap: %s", exc)
 
     if not payload or not payload.items:
         # Generate rich structured multi-phase curriculum based on target role

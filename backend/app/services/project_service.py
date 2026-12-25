@@ -9,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import PROJECT_RECOMMENDATION_SYSTEM_PROMPT
 from app.models.career import SkillGapReport
 from app.models.project_recommendation import ProjectRecommendation
 from app.models.roadmap import Roadmap
@@ -82,7 +83,7 @@ async def generate_personalized_project_recommendations(
     user: User,
     ai_provider: AIProvider | None = None,
 ) -> list[ProjectRecommendationResponse]:
-    """Gather candidate actual DB context (skills, target role, skill gaps, roadmap) and generate Ollama project recommendations."""
+    """Gather candidate actual DB context (skills, target role, skill gaps, roadmap) and generate Gemini project recommendations."""
     # 1. Fetch Profile
     prof_res = await db.execute(select(Profile).where(Profile.user_id == user.id))
     prof = prof_res.scalar_one_or_none()
@@ -140,8 +141,9 @@ async def generate_personalized_project_recommendations(
     try:
         raw_json = await provider.generate(
             prompt,
+            system_prompt=PROJECT_RECOMMENDATION_SYSTEM_PROMPT,
             format="json",
-            options={"num_predict": 3000, "num_ctx": 4096, "temperature": 0.7},
+            options={"num_predict": 2500, "num_ctx": 4096, "temperature": 0.45},
         )
         parsed = extract_and_parse_json(raw_json)
 
@@ -191,7 +193,7 @@ async def generate_personalized_project_recommendations(
 
     except ConnectionError as exc:
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:

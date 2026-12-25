@@ -1,7 +1,7 @@
 """
 Resume-to-Job Matching Service.
 Calculates deterministic match scores across skills, experience, and education,
-and invokes Ollama AI to provide narrative explanations and recommendations.
+and invokes Gemini AI to provide narrative explanations and recommendations.
 """
 
 import json
@@ -11,8 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import JOB_MATCH_SYSTEM_PROMPT
 from app.models.job import Job
 from app.models.job_match import JobMatch
 from app.models.resume import Resume
@@ -146,17 +147,18 @@ async def match_resume_to_job(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=JOB_MATCH_SYSTEM_PROMPT,
             format="json",
             options={"num_predict": 800, "num_ctx": 4096, "temperature": 0.2},
         )
     except ConnectionError as exc:
-        logger.warning("Ollama connection error during job matching: %s", exc)
+        logger.warning("Gemini connection error during job matching: %s", exc)
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Please ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:
-        logger.error("Ollama generation error during job matching: %s", exc)
+        logger.error("Gemini generation error during job matching: %s", exc)
         raise AppException(
             message=f"AI generation error: {exc}",
             status_code=502,

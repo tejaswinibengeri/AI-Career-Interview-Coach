@@ -16,7 +16,8 @@ def test_default_settings_load():
     assert s.APP_VERSION == "0.1.0"
     assert s.JWT_ALGORITHM == "HS256"
     assert s.JWT_EXPIRATION_MINUTES == 30
-    assert s.OLLAMA_MODEL == "llama3"
+    assert s.GEMINI_MODEL == "gemini-4-helium"
+    assert s.GEMINI_FALLBACK_MODELS == "gemini-4-hydrogen,gemini-3.5-flash-lite"
 
 
 def test_cors_origins_parsing_from_json_string():

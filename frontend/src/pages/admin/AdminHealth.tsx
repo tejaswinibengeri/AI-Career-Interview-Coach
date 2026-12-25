@@ -115,27 +115,32 @@ export default function AdminHealth() {
             </div>
           </div>
 
-          {/* Ollama AI Service Status */}
+          {/* Google Gemini AI Service Status */}
           <div className="rounded-2xl p-6 border bg-surface-900/80 border-white/10 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-surface-200/70">
-                Ollama AI Inference
+                Gemini AI Inference
               </span>
               <span className="text-xl">🤖</span>
             </div>
             <div className="flex items-center gap-3">
               <span
                 className={`w-3.5 h-3.5 rounded-full ${
-                  health?.ollama === "connected" ? "bg-emerald-400" : "bg-amber-400"
+                  health?.ai === "connected" ? "bg-emerald-400" : "bg-amber-400"
                 }`}
               />
               <span className="text-xl font-extrabold text-white capitalize">
-                {health?.ollama || "Unavailable"}
+                {health?.ai || "Unavailable"}
               </span>
             </div>
             <div className="pt-2 border-t border-white/5 text-xs text-surface-200/60 space-y-1">
-              <div>Default Model: <span className="font-mono text-white">llama3.2:3b</span></div>
-              <div>Endpoint: <span className="font-mono text-surface-200/80">http://localhost:11434</span></div>
+              <div>Active Model: <span className="font-mono text-white">{health?.ai_model || "gemini-4-helium"}</span></div>
+              <div>
+                Fallback Chain:{" "}
+                <span className="font-mono text-surface-200/80 break-all">
+                  {health?.ai_fallback_chain?.join(" → ") || "gemini-4-helium → gemini-4-hydrogen → gemini-3.5-flash-lite"}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -147,7 +152,9 @@ export default function AdminHealth() {
           Admin Operational Notes
         </h3>
         <p className="text-xs text-surface-200/70 leading-relaxed">
-          The platform operates locally with zero cloud dependencies for local privacy. If Ollama shows as &quot;unavailable&quot;, ensure the Ollama desktop service is launched and the model <code className="text-brand-300 font-mono">llama3.2:3b</code> is pulled via terminal (<code className="text-brand-300 font-mono">ollama run llama3.2:3b</code>).
+          Running on Google Gemini cloud inference (<code className="text-brand-300 font-mono">{health?.ai_model || "gemini-4-helium"}</code>) with automatic fallback across{" "}
+          <code className="text-brand-300 font-mono">{health?.ai_fallback_chain?.join(" → ") || "gemini-4-helium → gemini-4-hydrogen → gemini-3.5-flash-lite"}</code>.
+          If status shows &quot;unavailable&quot;, verify <code className="text-brand-300 font-mono">GEMINI_API_KEY</code> is configured and valid.
         </p>
       </div>
     </div>

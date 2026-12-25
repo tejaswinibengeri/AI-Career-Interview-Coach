@@ -8,8 +8,8 @@ from httpx import AsyncClient
 
 
 @pytest.fixture(autouse=True)
-def mock_ollama_provider():
-    """Autouse fixture to prevent real Ollama network timeouts during tests."""
+def mock_gemini_provider():
+    """Autouse fixture to prevent real Gemini network timeouts during tests."""
     mock_json = """
     {
       "company_overview": "Verified company overview.",
@@ -34,7 +34,7 @@ def mock_ollama_provider():
       ]
     }
     """
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = mock_json
         yield mock_gen
 

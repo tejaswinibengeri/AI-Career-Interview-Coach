@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppException
 from app.integrations.ai import get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import COMPANY_PREP_SYSTEM_PROMPT
 from app.models.company_prep import CompanyPrepPlan
 from app.models.user import User
 from app.schemas.company_prep import CompanyPrepResponse, GenerateCompanyPrepRequest
@@ -176,10 +177,11 @@ async def generate_company_prep_plan(
         raw_json = await asyncio.wait_for(
             provider.generate(
                 prompt,
+                system_prompt=COMPANY_PREP_SYSTEM_PROMPT,
                 format="json",
-                options={"num_predict": 1200, "num_ctx": 4096, "temperature": 0.2},
+                options={"num_predict": 1600, "num_ctx": 4096, "temperature": 0.2},
             ),
-            timeout=90.0,
+            timeout=50.0,
         )
         parsed = extract_and_parse_json(raw_json) or {}
 
@@ -257,7 +259,7 @@ async def generate_company_prep_plan(
 
     except ConnectionError as exc:
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Ensure Ollama is running.",
+            message="AI Service (Gemini) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:

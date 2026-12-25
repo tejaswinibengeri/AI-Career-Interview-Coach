@@ -67,19 +67,25 @@ export default function AdminSettings() {
             <div className="space-y-3 text-xs">
               <div className="flex justify-between py-2 border-b border-white/5">
                 <span className="text-surface-200/70">Inference Engine</span>
-                <span className="font-mono text-emerald-400 font-semibold">Ollama Local</span>
+                <span className="font-mono text-emerald-400 font-semibold">Google Gemini</span>
               </div>
               <div className="flex justify-between py-2 border-b border-white/5">
-                <span className="text-surface-200/70">Active LLM Model</span>
-                <span className="font-mono text-brand-300 font-bold">{settings.ollama_model}</span>
+                <span className="text-surface-200/70">Primary LLM Model</span>
+                <span className="font-mono text-brand-300 font-bold">
+                  {settings.ai_model || "gemini-4-helium"}
+                </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-white/5">
-                <span className="text-surface-200/70">Ollama API Host</span>
-                <span className="font-mono text-surface-200">{settings.ollama_base_url}</span>
+              <div className="flex justify-between py-2 border-b border-white/5 gap-3">
+                <span className="text-surface-200/70 shrink-0">Fallback Models</span>
+                <span className="font-mono text-surface-200 text-right break-all">
+                  {settings.ai_fallback_models || "none"}
+                </span>
               </div>
               <div className="flex justify-between py-2">
-                <span className="text-surface-200/70">Privacy Protocol</span>
-                <span className="font-mono text-emerald-400 font-semibold">100% Offline / Local</span>
+                <span className="text-surface-200/70">Execution Mode</span>
+                <span className="font-mono text-emerald-400 font-semibold">
+                  {settings.privacy_mode || "Google Gemini Cloud API"}
+                </span>
               </div>
             </div>
           </div>

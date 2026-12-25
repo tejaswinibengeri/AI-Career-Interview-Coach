@@ -3,20 +3,22 @@ import { Link } from "react-router-dom";
 import api, { APIError, type RoadmapData, type RoadmapItemData } from "../lib/api";
 import AILoadingState from "../components/ui/AILoadingState";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import { useAIProvider } from "../context/AIProviderContext";
 
 
 export default function Roadmap() {
+  const { providerLabel } = useAIProvider();
   const [roadmap, setRoadmap] = useState<RoadmapData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isOllamaOffline, setIsOllamaOffline] = useState<boolean>(false);
+  const [isAIOffline, setIsAIOffline] = useState<boolean>(false);
 
   const loadRoadmap = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setIsOllamaOffline(false);
+    setIsAIOffline(false);
 
     try {
       const res = await api.getLatestRoadmap();
@@ -28,8 +30,8 @@ export default function Roadmap() {
         // No active roadmap -> trigger initial generation
         await handleGenerate();
       } else if (err instanceof APIError && err.status === 503) {
-        setIsOllamaOffline(true);
-        setError("AI Service (Ollama) is currently unavailable.");
+        setIsAIOffline(true);
+        setError(`AI Service (${providerLabel}) is currently unavailable.`);
       } else if (err instanceof APIError) {
         setError(err.message);
       } else {
@@ -45,7 +47,7 @@ export default function Roadmap() {
   const handleGenerate = async (occupationId?: number, query?: string) => {
     setGenerating(true);
     setError(null);
-    setIsOllamaOffline(false);
+    setIsAIOffline(false);
 
     try {
       const res = await api.generateRoadmap(occupationId, query || customQuery);
@@ -54,8 +56,8 @@ export default function Roadmap() {
       }
     } catch (err) {
       if (err instanceof APIError && err.status === 503) {
-        setIsOllamaOffline(true);
-        setError("AI Service (Ollama) is currently offline. Ensure local Ollama service is running.");
+        setIsAIOffline(true);
+        setError(`AI Service (${providerLabel}) is currently offline. Please try again shortly.`);
       } else if (err instanceof APIError) {
         setError(err.message);
       } else {
@@ -113,7 +115,7 @@ export default function Roadmap() {
   }
 
 
-  if (isOllamaOffline) {
+  if (isAIOffline) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="max-w-xl mx-auto rounded-2xl bg-surface-900 border border-amber-500/30 p-8 text-center space-y-5 shadow-2xl">
@@ -123,9 +125,9 @@ export default function Roadmap() {
             </svg>
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-white">AI Service Unavailable (Ollama)</h2>
+            <h2 className="text-xl font-bold text-white">AI Service Unavailable ({providerLabel})</h2>
             <p className="text-xs text-surface-200/70">
-              The local Ollama LLM service is currently offline. Ensure Ollama is running to generate personalized roadmaps.
+              The {providerLabel} AI service is currently unreachable or temporarily unavailable. Please try again shortly.
             </p>
           </div>
           <div className="pt-2 flex justify-center gap-3">

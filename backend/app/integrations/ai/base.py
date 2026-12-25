@@ -1,7 +1,7 @@
 """
 Abstract AI provider interface.
 
-All AI backends (Ollama, OpenAI, etc.) must implement this interface.
+All AI backends (Google Gemini) must implement this interface.
 """
 
 from abc import ABC, abstractmethod

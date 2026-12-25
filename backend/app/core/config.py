@@ -36,15 +36,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_ENABLED: bool = True
     MAX_REQUEST_BODY_BYTES: int = 15 * 1024 * 1024  # 15 MB
 
-    # --- Ollama AI ---
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "llama3"
-
     # --- Google Gemini AI ---
-    # Set GEMINI_API_KEY to switch from Ollama → Gemini automatically.
-    # Leave empty (or omit) to keep using Ollama as the AI backend.
+    # Ordered model fallback chain: GEMINI_MODEL -> GEMINI_FALLBACK_MODELS (comma-separated)
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_MODEL: str = "gemini-4-helium"
+    GEMINI_FALLBACK_MODELS: str = "gemini-4-hydrogen,gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: float = 12.0
+    GEMINI_FAST_MODEL_TIMEOUT_SECONDS: float = 20.0
+    GEMINI_COOLDOWN_SECONDS: float = 180.0
 
     # --- Storage / Uploads ---
     UPLOAD_DIR: str = "uploads"

@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
+from app.integrations.ai import get_active_provider_label
 from app.models.career import SkillGapReport
 from app.models.coding import CodingChallenge, CodingSubmission
 from app.models.interview import InterviewSession
@@ -98,7 +99,7 @@ async def generate_real_state_notifications(db: AsyncSession, user: User) -> Non
                 notif = Notification(
                     user_id=user.id,
                     title="Practice AI Mock Interview",
-                    message="Test your readiness with Ollama AI! Practice a 5-question mock interview for your target role.",
+                    message=f"Test your readiness with {get_active_provider_label()} AI! Practice a 5-question mock interview for your target role.",
                     type="interview_reminder",
                     link_url="/interview",
                     is_read=False,

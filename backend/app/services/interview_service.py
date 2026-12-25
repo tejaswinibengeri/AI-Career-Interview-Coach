@@ -1,6 +1,6 @@
 """
 AI Mock Interview Engine Service.
-Manages session setup, 6-metric rubric evaluation via Ollama, multi-turn question progression,
+Manages session setup, 6-metric rubric evaluation via Gemini, multi-turn question progression,
 browser refresh state persistence, and final performance reporting.
 """
 
@@ -11,8 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import INTERVIEW_EVAL_SYSTEM_PROMPT
 from app.models.interview import (
     InterviewAnswer,
     InterviewEvaluation,
@@ -178,7 +179,7 @@ async def create_interview_session(
         diff_res = await db.execute(diff_query)
         q_bank_items.extend(diff_res.scalars().all())
 
-    # 3. If still not enough questions, generate via Ollama if available
+    # 3. If still not enough questions, generate via Gemini if available
     if len(q_bank_items) < request.total_questions:
         try:
             from app.schemas.question import GenerateQuestionsRequest
@@ -197,7 +198,7 @@ async def create_interview_session(
             gen_orms_res = await db.execute(select(Question).where(Question.id.in_(gen_ids)))
             q_bank_items.extend(gen_orms_res.scalars().all())
         except Exception as exc:
-            logger.warning("Could not generate additional interview questions via Ollama: %s", exc)
+            logger.warning("Could not generate additional interview questions via Gemini: %s", exc)
 
     # 4. Fallback to any available questions if bank is completely empty
     if not q_bank_items:
@@ -256,7 +257,7 @@ async def submit_and_evaluate_answer(
     user_answer: str,
     ai_provider: AIProvider | None = None,
 ) -> InterviewSessionResponse:
-    """Evaluate candidate answer using Ollama against 6-metric rubric and advance session progress."""
+    """Evaluate candidate answer using Gemini against 6-metric rubric and advance session progress."""
     res = await db.execute(
         select(InterviewSession).where(
             InterviewSession.id == session_id, InterviewSession.user_id == user.id
@@ -294,17 +295,18 @@ async def submit_and_evaluate_answer(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=INTERVIEW_EVAL_SYSTEM_PROMPT,
             format="json",
-            options={"num_predict": 900, "num_ctx": 4096, "temperature": 0.2},
+            options={"num_predict": 1000, "num_ctx": 4096, "temperature": 0.15},
         )
     except ConnectionError as exc:
-        logger.warning("Ollama connection error during answer evaluation: %s", exc)
+        logger.warning("Gemini connection error during answer evaluation: %s", exc)
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Please ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:
-        logger.error("Ollama generation error evaluating answer: %s", exc)
+        logger.error("Gemini generation error evaluating answer: %s", exc)
         raise AppException(message=f"AI evaluation error: {exc}", status_code=502) from exc
 
     # Parse and validate AI payload strictly using robust JSON extractor

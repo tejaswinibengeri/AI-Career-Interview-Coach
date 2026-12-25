@@ -84,7 +84,7 @@ class CodingChallengeResponse(BaseModel):
 
 
 class AIHintResponse(BaseModel):
-    """Response schema for Ollama AI hints and code explanations."""
+    """Response schema for Gemini AI hints and code explanations."""
 
     hint: str
     explanation: str

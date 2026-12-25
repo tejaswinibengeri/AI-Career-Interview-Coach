@@ -1,6 +1,6 @@
 """
 Coding Challenge System Service (Module 12).
-Manages problem repository seeding, sandbox execution orchestration, submission logging, and Ollama AI assistance.
+Manages problem repository seeding, sandbox execution orchestration, submission logging, and Gemini AI assistance.
 """
 
 import asyncio
@@ -9,8 +9,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import (
+    CODING_CHALLENGE_SYSTEM_PROMPT,
+    CODING_HINT_SYSTEM_PROMPT,
+)
 from app.models.coding import CodingChallenge, CodingResult, CodingSubmission
 from app.models.user import User
 from app.schemas.coding import (
@@ -388,7 +392,7 @@ async def generate_ai_coding_challenge(
     difficulty: str = "Medium",
     ai_provider: AIProvider | None = None,
 ) -> CodingChallengeResponse:
-    """Generate a custom coding challenge using Ollama AI or robust topic fallbacks."""
+    """Generate a custom coding challenge using Gemini AI or robust topic fallbacks."""
     import re, time, uuid
     from app.integrations.ai.json_utils import extract_and_parse_json
 
@@ -405,14 +409,15 @@ async def generate_ai_coding_challenge(
         raw_json = await asyncio.wait_for(
             provider.generate(
                 prompt,
+                system_prompt=CODING_CHALLENGE_SYSTEM_PROMPT,
                 format="json",
-                options={"num_predict": 1000, "num_ctx": 4096, "temperature": 0.2},
+                options={"num_predict": 1400, "num_ctx": 4096, "temperature": 0.2},
             ),
-            timeout=90.0,
+            timeout=50.0,
         )
         parsed = extract_and_parse_json(raw_json)
     except Exception as exc:
-        logger.warning("Ollama call for custom coding challenge had an issue: %s", exc)
+        logger.warning("Gemini call for custom coding challenge had an issue: %s", exc)
 
     if not isinstance(parsed, dict) or not parsed.get("title") or not parsed.get("starter_code"):
         # Construct realistic domain-aligned challenge tailored to topic
@@ -700,7 +705,7 @@ async def generate_ai_hint(
     code: str,
     ai_provider: AIProvider | None = None,
 ) -> AIHintResponse:
-    """Generate Ollama AI hint and code explanation (Ollama is NOT the authority for test execution)."""
+    """Generate Gemini AI hint and code explanation (Gemini is NOT the authority for test execution)."""
     ch_res = await db.execute(select(CodingChallenge).where(CodingChallenge.id == challenge_id))
     ch = ch_res.scalar_one_or_none()
 
@@ -721,8 +726,9 @@ async def generate_ai_hint(
     try:
         raw_resp = await provider.generate(
             prompt,
+            system_prompt=CODING_HINT_SYSTEM_PROMPT,
             format="json",
-            options={"num_predict": 500, "num_ctx": 4096, "temperature": 0.2},
+            options={"num_predict": 600, "num_ctx": 4096, "temperature": 0.2},
         )
         parsed = extract_and_parse_json(raw_resp) or {}
         return AIHintResponse(
@@ -731,7 +737,7 @@ async def generate_ai_hint(
         )
     except ConnectionError as exc:
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:

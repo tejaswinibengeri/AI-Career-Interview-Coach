@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, get_password_hash
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 from app.models.user import User
 
 
@@ -54,13 +54,13 @@ async def test_get_career_detail(client: AsyncClient, auth_headers: dict[str, st
 
 @pytest.mark.asyncio
 async def test_generate_skill_gap_report(client: AsyncClient, auth_headers: dict[str, str]):
-    """POST /api/v1/career/skill-gap performs deterministic matching and generates Ollama AI roadmap."""
+    """POST /api/v1/career/skill-gap performs deterministic matching and generates Gemini AI roadmap."""
     # Get career ID
     res = await client.get("/api/v1/careers?q=Data%20Scientist", headers=auth_headers)
     careers = res.json()["data"]
     career_id = careers[0]["id"] if careers else 1
 
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_SKILL_GAP_OUTPUT
 
         response = await client.post(
@@ -85,13 +85,13 @@ async def test_generate_skill_gap_report(client: AsyncClient, auth_headers: dict
 
 
 @pytest.mark.asyncio
-async def test_ollama_unavailable_returns_503(client: AsyncClient, auth_headers: dict[str, str]):
-    """When Ollama is offline, skill gap endpoint returns 503 Service Unavailable."""
+async def test_gemini_unavailable_returns_503(client: AsyncClient, auth_headers: dict[str, str]):
+    """When Gemini is offline, skill gap endpoint returns 503 Service Unavailable."""
     res = await client.get("/api/v1/careers?limit=1", headers=auth_headers)
     career_id = res.json()["data"][0]["id"]
 
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
-        mock_generate.side_effect = ConnectionError("Cannot connect to Ollama")
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
+        mock_generate.side_effect = ConnectionError("Cannot connect to Gemini")
 
         response = await client.post(
             "/api/v1/career/skill-gap",

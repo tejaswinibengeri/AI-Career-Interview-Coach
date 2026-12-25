@@ -1,6 +1,6 @@
 """
 Career Selection & Skill Gap Analysis Service.
-Integrates O*NET career data provider, calculates skill gaps, and generates AI roadmaps via Ollama.
+Integrates O*NET career data provider, calculates skill gaps, and generates AI roadmaps via Gemini.
 """
 
 import logging
@@ -8,8 +8,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import SKILL_GAP_SYSTEM_PROMPT
 from app.integrations.careers.onet import ONET_DATASET, ONetCareerProvider
 from app.models.career import (
     CareerGoal,
@@ -236,17 +237,18 @@ async def generate_skill_gap_report(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=SKILL_GAP_SYSTEM_PROMPT,
             format="json",
-            options={"num_predict": 800, "num_ctx": 4096, "temperature": 0.2},
+            options={"num_predict": 900, "num_ctx": 4096, "temperature": 0.2},
         )
     except ConnectionError as exc:
-        logger.warning("Ollama connection failed during skill gap analysis: %s", exc)
+        logger.warning("Gemini connection failed during skill gap analysis: %s", exc)
         raise AppException(
-            message="AI Service (Ollama) is currently unavailable. Please ensure Ollama is running.",
+            message=f"AI Service ({get_active_provider_label()}) is currently unavailable. Please try again shortly.",
             status_code=503,
         ) from exc
     except Exception as exc:
-        logger.error("Ollama generation failed during skill gap analysis: %s", exc)
+        logger.error("Gemini generation failed during skill gap analysis: %s", exc)
         raise AppException(
             message=f"AI generation error: {exc}",
             status_code=502,

@@ -8,10 +8,10 @@ from httpx import AsyncClient
 
 
 @pytest.fixture(autouse=True)
-def mock_ollama_provider():
-    """Autouse fixture to prevent real Ollama network timeouts during tests."""
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
-        mock_gen.side_effect = ConnectionError("Ollama offline in test sandbox")
+def mock_gemini_provider():
+    """Autouse fixture to prevent real Gemini network timeouts during tests."""
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
+        mock_gen.side_effect = ConnectionError("Gemini offline in test sandbox")
         yield mock_gen
 
 
@@ -73,7 +73,7 @@ async def test_get_performance_and_readiness_with_completed_interviews(
     }
     """
 
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = eval1_json
         await client.post(
             f"/api/v1/interviews/{s1['id']}/answer",
@@ -106,7 +106,7 @@ async def test_get_performance_and_readiness_with_completed_interviews(
     }
     """
 
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = eval2_json
         await client.post(
             f"/api/v1/interviews/{s2['id']}/answer",

@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient
 
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 from app.models.user import User
 
 
 @pytest.fixture(autouse=True)
-def mock_ollama_for_unit_tests():
+def mock_gemini_for_unit_tests():
     """Ensure tests run deterministically and fast without external LLM network latency."""
-    with patch.object(OllamaProvider, "health_check", new_callable=AsyncMock) as mock_health:
+    with patch.object(GeminiProvider, "health_check", new_callable=AsyncMock) as mock_health:
         mock_health.return_value = False
         yield mock_health
 

@@ -1,7 +1,7 @@
 """
 Career Intelligence Service.
 Handles Job Description Analysis, Resume -> Job Description Match, and AI Cover Letter Generation.
-Integrates directly with Ollama and stores match/cover letter history.
+Integrates directly with Gemini and stores match/cover letter history.
 """
 
 import json
@@ -11,8 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.integrations.ai import get_ai_provider
+from app.integrations.ai import get_active_provider_label, get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import (
+    COLD_EMAIL_SYSTEM_PROMPT,
+    COVER_LETTER_SYSTEM_PROMPT,
+    JD_ANALYSIS_SYSTEM_PROMPT,
+    RESUME_JD_MATCH_SYSTEM_PROMPT,
+)
 from app.models.career_intelligence import ColdEmail, CoverLetter, ResumeJdMatch
 from app.models.resume import Resume, ResumeVersion
 from app.models.user import User
@@ -92,7 +98,7 @@ async def analyze_job_description(
     payload: JobDescriptionAnalyzeRequest,
     ai_provider: AIProvider | None = None,
 ) -> JobDescriptionAnalysisResponse:
-    """Extract structured skills, requirements, and keywords from a raw job description using Ollama."""
+    """Extract structured skills, requirements, and keywords from a raw job description using Gemini."""
     jd_text = payload.job_description.strip()
     if len(jd_text) < 20:
         raise AppException("Job description is too short to analyze.", status_code=400)
@@ -103,19 +109,20 @@ async def analyze_job_description(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=JD_ANALYSIS_SYSTEM_PROMPT,
             format="json",
             options={"temperature": 0.1, "num_predict": 1200, "num_ctx": 4096},
         )
     except Exception as exc:
-        logger.error("Ollama error during JD analysis: %s", exc)
+        logger.error("Gemini error during JD analysis: %s", exc)
         raise AppException(
-            "AI Service (Ollama) is currently unavailable for Job Description analysis. Please check your Ollama connection.",
+            f"AI Service ({get_active_provider_label()}) is currently unavailable for Job Description analysis. Please try again shortly.",
             status_code=503,
         ) from exc
 
     parsed = _extract_json_from_llm(raw_response)
     if not parsed:
-        logger.warning("Failed to parse JSON from Ollama JD analysis output: %s", raw_response[:300])
+        logger.warning("Failed to parse JSON from Gemini JD analysis output: %s", raw_response[:300])
         # Fallback to simple extraction if LLM formatting failed
         return JobDescriptionAnalysisResponse(
             job_title=None,
@@ -252,7 +259,7 @@ async def match_resume_to_jd(
             occupation_context = f"{occ.title} ({occ.industry}): {occ.description[:200]}"
             target_occupation_title = occ.title
 
-    # 3. Query Ollama for AI Match
+    # 3. Query Gemini for AI Match
     provider = ai_provider or get_ai_provider()
     prompt = RESUME_JD_MATCH_PROMPT.format(
         resume_text=version.extracted_text[:10000],
@@ -263,13 +270,14 @@ async def match_resume_to_jd(
     try:
         raw_response = await provider.generate(
             prompt,
+            system_prompt=RESUME_JD_MATCH_SYSTEM_PROMPT,
             format="json",
             options={"temperature": 0.2, "num_predict": 1400, "num_ctx": 4096},
         )
     except Exception as exc:
-        logger.error("Ollama error during Resume-JD match: %s", exc)
+        logger.error("Gemini error during Resume-JD match: %s", exc)
         raise AppException(
-            "AI Service (Ollama) is currently unavailable for resume matching. Please ensure Ollama is running.",
+            f"AI Service ({get_active_provider_label()}) is currently unavailable for resume matching. Please try again shortly.",
             status_code=503,
         ) from exc
 
@@ -477,7 +485,7 @@ async def generate_cover_letter(
             status_code=400,
         )
 
-    # 2. Call Ollama
+    # 2. Call Gemini
     provider = ai_provider or get_ai_provider()
     prompt = COVER_LETTER_PROMPT.format(
         resume_text=version.extracted_text[:10000],
@@ -491,12 +499,13 @@ async def generate_cover_letter(
     try:
         raw_response = await provider.generate(
             prompt,
-            options={"temperature": 0.4, "num_predict": 1200, "num_ctx": 4096},
+            system_prompt=COVER_LETTER_SYSTEM_PROMPT,
+            options={"temperature": 0.35, "num_predict": 1200, "num_ctx": 4096},
         )
     except Exception as exc:
-        logger.error("Ollama error during cover letter generation: %s", exc)
+        logger.error("Gemini error during cover letter generation: %s", exc)
         raise AppException(
-            "AI Service (Ollama) is currently unavailable for Cover Letter generation. Please verify Ollama is running.",
+            f"AI Service ({get_active_provider_label()}) is currently unavailable for Cover Letter generation. Please try again shortly.",
             status_code=503,
         ) from exc
 
@@ -733,30 +742,32 @@ async def generate_cold_email(
         length=payload.length,
     )
 
-    # 5. Query Ollama with JSON output expectation and retry fallback
+    # 5. Query Gemini with JSON output expectation and retry fallback
     provider = ai_provider or get_ai_provider()
     parsed: dict = {}
     try:
         raw = await provider.generate(
             prompt=prompt,
+            system_prompt=COLD_EMAIL_SYSTEM_PROMPT,
             format="json",
-            options={"temperature": 0.2, "num_predict": 1200, "num_ctx": 4096},
+            options={"temperature": 0.25, "num_predict": 1000, "num_ctx": 4096},
         )
         parsed = _extract_json_from_llm(raw)
 
         # Retry once if parsed output missing body
         if not parsed or not parsed.get("body"):
-            logger.warning("Ollama cold email response incomplete, retrying once...")
+            logger.warning("Gemini cold email response incomplete, retrying once...")
             raw_retry = await provider.generate(
                 prompt=prompt + "\n\nCRITICAL: You MUST respond with JSON containing both 'subject' and 'body' keys.",
+                system_prompt=COLD_EMAIL_SYSTEM_PROMPT,
                 format="json",
-                options={"temperature": 0.2, "num_predict": 1200, "num_ctx": 4096},
+                options={"temperature": 0.2, "num_predict": 1000, "num_ctx": 4096},
             )
             parsed = _extract_json_from_llm(raw_retry)
     except Exception as exc:
-        logger.error("Ollama error during cold email generation: %s", exc)
+        logger.error("Gemini error during cold email generation: %s", exc)
         raise AppException(
-            "AI Service (Ollama) is currently unavailable for Cold Email Generation. Please check your Ollama connection.",
+            f"AI Service ({get_active_provider_label()}) is currently unavailable for Cold Email Generation. Please try again shortly.",
             status_code=503,
         ) from exc
 
@@ -824,7 +835,7 @@ async def regenerate_cold_email_subject(
     payload: ColdEmailRegenerateSubjectRequest,
     ai_provider: AIProvider | None = None,
 ) -> ColdEmailRegenerateSubjectResponse:
-    """Generate a crisp, refreshed subject line using Ollama without altering the email body."""
+    """Generate a crisp, refreshed subject line using Gemini without altering the email body."""
     prompt = REGENERATE_SUBJECT_PROMPT.format(
         job_title=payload.job_title.strip(),
         company_name=payload.company_name.strip(),
@@ -837,13 +848,14 @@ async def regenerate_cold_email_subject(
     try:
         raw = await provider.generate(
             prompt=prompt,
+            system_prompt=COLD_EMAIL_SYSTEM_PROMPT,
             format="json",
-            options={"temperature": 0.3, "num_predict": 150, "num_ctx": 2048},
+            options={"temperature": 0.35, "num_predict": 512, "num_ctx": 2048},
         )
         parsed = _extract_json_from_llm(raw)
         subject = parsed.get("subject") if parsed and parsed.get("subject") else None
     except Exception as exc:
-        logger.warning("Ollama subject regeneration failed, applying deterministic fallback: %s", exc)
+        logger.warning("Gemini subject regeneration failed, applying deterministic fallback: %s", exc)
         subject = None
 
     if not subject:

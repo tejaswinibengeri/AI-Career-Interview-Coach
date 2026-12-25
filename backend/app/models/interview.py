@@ -124,7 +124,7 @@ class InterviewAnswer(Base):
 
 
 class InterviewEvaluation(Base):
-    """Ollama AI evaluation for a specific user answer against 6-metric rubric."""
+    """Gemini AI evaluation for a specific user answer against 6-metric rubric."""
 
     __tablename__ = "interview_evaluations"
 

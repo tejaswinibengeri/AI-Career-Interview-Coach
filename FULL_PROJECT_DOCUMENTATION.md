@@ -18,10 +18,10 @@ Traditional placement preparation is fragmented:
 ### 1.3 Architectural Design Principles
 1. **"Deterministic Mathematics + AI Narration":**
    Scores, percentages, and metrics are computed through explicit, auditable Python algorithms (weighted rubrics, set intersection, token frequency, and linear combinations). The local Large Language Model (LLM) is strictly utilized for prose generation, structured entity extraction, and pedagogical explanations—never as an uncontrolled source of quantitative truth.
-2. **Zero-Cloud, Private Offline AI:**
-   All generative operations interface with a locally hosted **Ollama** runtime (`llama3.2:3b`, `llama3`, or `mistral`). No candidate resumes, transcripts, or proprietary data are transmitted to third-party commercial APIs (e.g., OpenAI, Anthropic), ensuring zero API token costs and absolute data privacy.
+2. **Cloud-Native Google Gemini AI:**
+   All generative operations interface with the **Google Gemini API** (`gemini-4-helium` primary, with automatic fallback to `gemini-4-hydrogen` and `gemini-3.5-flash-lite`), tailored per-module system prompts (`systemInstruction`), native JSON mode, and a cooldown circuit breaker.
 3. **Resilient Graceful Degradation:**
-   Every single AI-augmented module incorporates a deterministic fallback generator. If the local Ollama instance is offline, uninstalled, or times out, the platform seamlessly substitutes hand-curated pedagogical data structures so that the user interface never crashes.
+   Every single AI-augmented module incorporates a deterministic fallback generator or clear 503 messaging. If the Gemini API is unreachable or rate-limited, the platform automatically cycles through configured Gemini fallback models (`gemini-4-helium` → `gemini-4-hydrogen` → `gemini-3.5-flash-lite`).
 4. **Strict Multi-Tenant Row-Level Isolation:**
    Every database query filters strictly by authenticated `user_id`. Cascading deletions guarantee that user data can be cleanly purged.
 
@@ -63,7 +63,7 @@ Traditional placement preparation is fragmented:
 ### 2.3 Local AI & External Integrations
 | Service / Integration | Protocol / Format | Technical Purpose |
 |---|---|---|
-| **Ollama** | Local REST HTTP (`127.0.0.1:11434`) | Runs open-weights models (`llama3.2:3b`, `llama3`, `mistral`) locally in GPU/CPU VRAM. |
+| **Google Gemini** | HTTPS REST (`generativelanguage.googleapis.com`) | Primary AI engine (`gemini-4-helium` → `gemini-4-hydrogen` → `gemini-3.5-flash-lite`). |
 | **Adzuna Job API** | External REST HTTPS | Real-time global and domestic live job search query provider. |
 | **O\*NET Taxonomy** | Static In-Memory Dataset | Standard Occupational Classification (SOC) system mapping tech occupations to weighted skills. |
 | **Mailtrap / SMTP** | SMTP Port 587 / 465 | Development and production transactional email transport. |

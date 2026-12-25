@@ -142,7 +142,7 @@ async def get_submissions(
     "/challenges/{id}/hint",
     response_model=APIEnvelope[AIHintResponse],
     status_code=status.HTTP_200_OK,
-    summary="Get Ollama AI coding hint and explanation",
+    summary="Get Gemini AI coding hint and explanation",
 )
 async def get_coding_hint(
     id: int,
@@ -150,7 +150,7 @@ async def get_coding_hint(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> APIEnvelope[AIHintResponse]:
-    """Request Ollama AI guidance and algorithm hints for the challenge (does NOT decide test execution status)."""
+    """Request Gemini AI guidance and algorithm hints for the challenge (does NOT decide test execution status)."""
     hint_resp = await generate_ai_hint(
         db, user=current_user, challenge_id=id, code=body.code
     )

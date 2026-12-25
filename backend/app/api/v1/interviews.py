@@ -89,7 +89,7 @@ async def get_session(
     "/{id}/answer",
     response_model=APIEnvelope[InterviewSessionResponse],
     status_code=status.HTTP_200_OK,
-    summary="Submit answer and evaluate via Ollama",
+    summary="Submit answer and evaluate via Gemini",
 )
 async def submit_answer(
     id: int,
@@ -97,7 +97,7 @@ async def submit_answer(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> APIEnvelope[InterviewSessionResponse]:
-    """Submit candidate response for evaluation against 6-metric rubric via Ollama."""
+    """Submit candidate response for evaluation against 6-metric rubric via Gemini."""
     session = await submit_and_evaluate_answer(
         db,
         user=current_user,

@@ -31,4 +31,7 @@ class HealthData(BaseModel):
     status: str
     version: str
     database: str
-    ollama: str
+    ai: str
+    ai_provider: str = "gemini"
+    ai_model: str | None = None
+    ai_fallback_chain: list[str] | None = None

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import api, { APIError, type AdminSystemStatsData } from "../../lib/api";
+import { useAIProvider } from "../../context/AIProviderContext";
 
 export default function AdminDashboard() {
+  const { providerLabel } = useAIProvider();
   const [stats, setStats] = useState<AdminSystemStatsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export default function AdminDashboard() {
     { title: "Mock Interviews", value: stats.interviews, icon: "🎙️", color: "from-amber-500/20 to-amber-600/5 border-amber-500/30 text-amber-300" },
     { title: "Coding Submissions", value: stats.coding_submissions, icon: "💻", color: "from-cyan-500/20 to-cyan-600/5 border-cyan-500/30 text-cyan-300" },
     { title: "Job Searches & Matches", value: stats.job_searches, icon: "🎯", color: "from-indigo-500/20 to-indigo-600/5 border-indigo-500/30 text-indigo-300" },
-    { title: "AI Evaluations (Ollama)", value: stats.ai_evaluations, icon: "🤖", color: "from-rose-500/20 to-rose-600/5 border-rose-500/30 text-rose-300" },
+    { title: `AI Evaluations (${providerLabel})`, value: stats.ai_evaluations, icon: "🤖", color: "from-rose-500/20 to-rose-600/5 border-rose-500/30 text-rose-300" },
   ];
 
   return (

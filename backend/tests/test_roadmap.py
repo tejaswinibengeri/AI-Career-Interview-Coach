@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, get_password_hash
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 from app.models.user import User
 
 
@@ -50,7 +50,7 @@ SAMPLE_AI_ROADMAP_OUTPUT = json.dumps({
 @pytest.mark.asyncio
 async def test_generate_roadmap_success(client: AsyncClient, auth_headers: dict[str, str]):
     """POST /api/v1/roadmap/generate generates structured AI roadmap and persists it."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_ROADMAP_OUTPUT
 
         response = await client.post("/api/v1/roadmap/generate", json={}, headers=auth_headers)
@@ -73,7 +73,7 @@ async def test_generate_roadmap_success(client: AsyncClient, auth_headers: dict[
 @pytest.mark.asyncio
 async def test_toggle_roadmap_item_completion(client: AsyncClient, auth_headers: dict[str, str]):
     """PUT /api/v1/roadmap/items/{id}/toggle updates item completion and overall progress percentage."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_ROADMAP_OUTPUT
         gen_res = await client.post("/api/v1/roadmap/generate", json={}, headers=auth_headers)
         roadmap_data = gen_res.json()["data"]
@@ -104,10 +104,10 @@ async def test_toggle_roadmap_item_completion(client: AsyncClient, auth_headers:
 
 
 @pytest.mark.asyncio
-async def test_ollama_unavailable_roadmap(client: AsyncClient, auth_headers: dict[str, str]):
-    """When Ollama is offline, roadmap endpoint returns 503 Service Unavailable."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
-        mock_generate.side_effect = ConnectionError("Ollama unreachable")
+async def test_gemini_unavailable_roadmap(client: AsyncClient, auth_headers: dict[str, str]):
+    """When Gemini is offline, roadmap endpoint returns 503 Service Unavailable."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
+        mock_generate.side_effect = ConnectionError("Gemini unreachable")
 
         response = await client.post("/api/v1/roadmap/generate", json={}, headers=auth_headers)
         assert response.status_code == 503

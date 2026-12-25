@@ -34,9 +34,10 @@ async def setup_test_db():
     from app.core.config import settings
     from app.core.security import _revoked_tokens
     
-    # Store and ensure tests always run against local/mock AI provider without hitting real external API
+    # Ensure tests always have a dummy GEMINI_API_KEY and clear revoked tokens
+    # (all AI unit tests mock GeminiProvider.generate so no real API calls are made)
     orig_gemini_key = settings.GEMINI_API_KEY
-    settings.GEMINI_API_KEY = ""
+    settings.GEMINI_API_KEY = "test-gemini-key"
     _revoked_tokens.clear()
 
     async with test_engine.begin() as conn:

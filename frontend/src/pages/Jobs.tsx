@@ -1,8 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import api, { APIError, type JobData, type JobMatchData } from "../lib/api";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import AILoadingState from "../components/ui/AILoadingState";
+import { useAIProvider } from "../context/AIProviderContext";
 
 export default function Jobs() {
+  const { providerLabel } = useAIProvider();
   const [query, setQuery] = useState<string>("");
   const [location, setLocation] = useState<string>("");
   const [isRemote, setIsRemote] = useState<boolean>(false);
@@ -105,7 +108,7 @@ export default function Jobs() {
       }
     } catch (err) {
       if (err instanceof APIError && err.status === 503) {
-        setMatchError("AI Service (Ollama) is currently offline. Ensure Ollama is running to calculate resume match.");
+        setMatchError(`AI Service (${providerLabel}) is currently offline. Please try again shortly.`);
       } else if (err instanceof APIError) {
         setMatchError(err.message);
       } else {
@@ -524,15 +527,17 @@ export default function Jobs() {
 
             <div className="flex-1 overflow-y-auto space-y-6 pr-2">
               {matchingJobId === matchModalJob.id ? (
-                <div className="py-12 text-center space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 text-brand-400 mx-auto flex items-center justify-center animate-pulse">
-                    <LoadingSpinner size="lg" />
-                  </div>
-                  <h3 className="text-sm font-bold text-white">Analyzing Resume & Job Compatibility...</h3>
-                  <p className="text-xs text-surface-200/60 max-w-sm mx-auto">
-                    Computing deterministic skill overlap and generating AI match explanation via Ollama.
-                  </p>
-                </div>
+                <AILoadingState
+                  compact
+                  title="Analyzing Resume & Job Compatibility"
+                  subtitle={`Evaluating your fit for ${matchModalJob.title} at ${matchModalJob.company}...`}
+                  steps={[
+                    "Connecting to AI reasoning engine...",
+                    "Computing deterministic skill overlap...",
+                    "Comparing experience & education requirements...",
+                    "Generating tailored match explanation...",
+                  ]}
+                />
               ) : matchError ? (
                 <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center space-y-3">
                   <p className="text-xs font-semibold text-amber-300">{matchError}</p>

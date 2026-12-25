@@ -131,7 +131,7 @@ export default function Navbar() {
     { to: "/admin/users", label: "User Governance & Roles", icon: "👥", desc: "Manage accounts, roles & status" },
     { to: "/admin/questions", label: "Question Bank Moderation", icon: "❓", desc: "Technical, behavioral & coding items" },
     { to: "/admin/resources", label: "Learning Catalog", icon: "📚", desc: "Curated learning roadmaps & external docs" },
-    { to: "/admin/health", label: "Platform Health & Services", icon: "🖥️", desc: "FastAPI, Database & Ollama status" },
+    { to: "/admin/health", label: "Platform Health & Services", icon: "🖥️", desc: "FastAPI, Database & AI status" },
     { to: "/admin/audit", label: "Security & Audit Logs", icon: "🛡️", desc: "Platform events, registrations & actions" },
     { to: "/admin/settings", label: "Platform Settings", icon: "⚙️", desc: "LLM model params, environment & config" },
   ];

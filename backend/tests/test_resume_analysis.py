@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, get_password_hash
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 from app.models.resume import Resume, ResumeVersion
 from app.models.user import User
 
@@ -66,8 +66,8 @@ async def sample_resume(db_session: AsyncSession, sample_user: User) -> Resume:
 async def test_successful_resume_analysis(
     client: AsyncClient, sample_resume: Resume, auth_headers: dict[str, str]
 ):
-    """POST /api/v1/resumes/{id}/analyze executes Ollama analysis, calculates ATS score, and saves output."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    """POST /api/v1/resumes/{id}/analyze executes Gemini analysis, calculates ATS score, and saves output."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_JSON_OUTPUT
 
         response = await client.post(f"/api/v1/resumes/{sample_resume.id}/analyze", headers=auth_headers)
@@ -94,19 +94,19 @@ async def test_successful_resume_analysis(
 
 
 @pytest.mark.asyncio
-async def test_ollama_unavailable_returns_503(
+async def test_gemini_unavailable_returns_503(
     client: AsyncClient, sample_resume: Resume, auth_headers: dict[str, str]
 ):
-    """When Ollama is unreachable, endpoint should return 503 Service Unavailable with clear message."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
-        mock_generate.side_effect = ConnectionError("Cannot connect to Ollama at http://localhost:11434")
+    """When Gemini is unreachable, endpoint should return 503 Service Unavailable with clear message."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
+        mock_generate.side_effect = ConnectionError("Cannot connect to Gemini at https://generativelanguage.googleapis.com")
 
         response = await client.post(f"/api/v1/resumes/{sample_resume.id}/analyze", headers=auth_headers)
         assert response.status_code == 503
 
         payload = response.json()
         assert payload["status"] == "error"
-        assert "Ollama" in payload["message"]
+        assert "Gemini" in payload["message"]
         assert "unavailable" in payload["message"].lower()
 
 
@@ -114,8 +114,8 @@ async def test_ollama_unavailable_returns_503(
 async def test_invalid_ai_response_returns_502(
     client: AsyncClient, sample_resume: Resume, auth_headers: dict[str, str]
 ):
-    """When Ollama returns non-JSON or invalid schema, endpoint should return 502 Bad Gateway."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    """When Gemini returns non-JSON or invalid schema, endpoint should return 502 Bad Gateway."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = "SORRY_I_CANNOT_FORMAT_JSON"
 
         response = await client.post(f"/api/v1/resumes/{sample_resume.id}/analyze", headers=auth_headers)

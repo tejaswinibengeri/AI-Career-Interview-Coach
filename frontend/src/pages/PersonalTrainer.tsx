@@ -6,6 +6,7 @@ import api, {
   type TrainingPlanData,
   type TrainingTaskData,
 } from "../lib/api";
+import AILoadingState from "../components/ui/AILoadingState";
 
 type GoalDimension = "skill" | "role" | "company";
 
@@ -655,6 +656,14 @@ export default function PersonalTrainer() {
 
             {/* CTA Button */}
             <div className="pt-4 border-t border-white/10">
+              {investigating && (
+                <AILoadingState
+                  overlay
+                  title="Building Your Personal Training Plan"
+                  subtitle="Investigating your career goal and constructing your day-by-day schedule..."
+                  steps={investigateMessages}
+                />
+              )}
               <button
                 type="button"
                 onClick={handleInvestigate}

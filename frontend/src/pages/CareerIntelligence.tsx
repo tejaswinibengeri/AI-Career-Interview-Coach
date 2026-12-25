@@ -11,10 +11,12 @@ import api, {
 } from "../lib/api";
 import AILoadingState from "../components/ui/AILoadingState";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import { useAIProvider } from "../context/AIProviderContext";
 
 type ActiveTab = "analyzer" | "match" | "cover-letter" | "cold-email";
 
 export default function CareerIntelligence() {
+  const { providerLabel } = useAIProvider();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as ActiveTab) || "analyzer";
   const [activeTab, setActiveTab] = useState<ActiveTab>(
@@ -190,7 +192,7 @@ export default function CareerIntelligence() {
       if (err instanceof APIError) {
         setAnalyzerError(err.message);
       } else {
-        setAnalyzerError("AI analysis failed. Please verify Ollama is running.");
+        setAnalyzerError(`AI analysis failed. Please verify ${providerLabel} is available.`);
       }
     } finally {
       setAnalyzingJd(false);
@@ -239,7 +241,7 @@ export default function CareerIntelligence() {
       if (err instanceof APIError) {
         setMatchError(err.message);
       } else {
-        setMatchError("Resume matching failed. Verify Ollama is running.");
+        setMatchError(`Resume matching failed. Verify ${providerLabel} is available.`);
       }
     } finally {
       setMatchingResume(false);
@@ -303,7 +305,7 @@ export default function CareerIntelligence() {
       if (err instanceof APIError) {
         setClError(err.message);
       } else {
-        setClError("Cover letter generation failed. Verify Ollama is running.");
+        setClError(`Cover letter generation failed. Verify ${providerLabel} is available.`);
       }
     } finally {
       setGeneratingCl(false);
@@ -383,7 +385,7 @@ export default function CareerIntelligence() {
       if (err instanceof APIError) {
         setCeError(err.message);
       } else {
-        setCeError("Cold email generation failed. Please verify Ollama is running.");
+        setCeError(`Cold email generation failed. Please verify ${providerLabel} is available.`);
       }
     } finally {
       setGeneratingCe(false);
@@ -614,11 +616,11 @@ export default function CareerIntelligence() {
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <span>Job Description Analyzer</span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/20 text-brand-300 border border-brand-500/30">
-                    Ollama Powered
+                    {providerLabel} Powered
                   </span>
                 </h2>
                 <p className="text-xs text-surface-200/70 mt-1">
-                  Paste any target Job Description below. Ollama extracts explicit requirements without inventing unstated qualifications.
+                  Paste any target Job Description below. {providerLabel} extracts explicit requirements without inventing unstated qualifications.
                 </p>
               </div>
 
@@ -684,7 +686,7 @@ export default function CareerIntelligence() {
           {analyzingJd && (
             <AILoadingState
               title="Deconstructing Job Description"
-              subtitle="Ollama is extracting strictly verified requirements, technologies, and responsibilities..."
+              subtitle={`${providerLabel} is extracting strictly verified requirements, technologies, and responsibilities...`}
               steps={[
                 "Reading raw job description context...",
                 "Extracting mandatory vs preferred qualifications...",
@@ -1896,7 +1898,7 @@ export default function CareerIntelligence() {
           {generatingCe && (
             <AILoadingState
               title="Generating Personalized Cold Email"
-              subtitle="Ollama is tailoring outreach based strictly on your verified background and target role..."
+              subtitle={`${providerLabel} is tailoring outreach based strictly on your verified background and target role...`}
               steps={[
                 "Reading verified credentials & technical strengths...",
                 "Mapping value proposition to target company...",

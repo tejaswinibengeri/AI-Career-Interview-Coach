@@ -3,10 +3,12 @@ import { useNavigate, useParams } from "react-router-dom";
 import api, { APIError, type InterviewEvaluationData, type InterviewSessionData } from "../lib/api";
 import { useVoiceInterview } from "../hooks/useVoiceInterview";
 import AILoadingState from "../components/ui/AILoadingState";
+import { useAIProvider } from "../context/AIProviderContext";
 
 export default function InterviewSession() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { providerLabel } = useAIProvider();
 
   const [session, setSession] = useState<InterviewSessionData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -139,7 +141,7 @@ export default function InterviewSession() {
       if (err instanceof APIError) {
         setEvalError(err.message);
       } else {
-        setEvalError("Failed to evaluate answer. Please verify Ollama is running and try again.");
+        setEvalError(`Failed to evaluate answer. Please verify ${providerLabel} is available and try again.`);
       }
     } finally {
       setSubmitting(false);
@@ -286,7 +288,7 @@ export default function InterviewSession() {
       {/* Main Content Area */}
       {submitting ? (
         <AILoadingState
-          title="Ollama AI Evaluating Answer"
+          title={`${providerLabel} AI Evaluating Answer`}
           subtitle="Analyzing technical correctness, communication clarity, and candidate depth..."
           steps={[
             "Evaluating response against optimal scoring benchmarks...",
@@ -305,7 +307,7 @@ export default function InterviewSession() {
                 ✓
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Answer Evaluated via Ollama AI</h2>
+                <h2 className="text-lg font-bold text-white">Answer Evaluated via {providerLabel} AI</h2>
                 <p className="text-xs text-surface-200/60">Rubric breakdown for Question #{session.current_question_index}</p>
               </div>
             </div>
@@ -484,7 +486,7 @@ export default function InterviewSession() {
 
           {evalError && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs space-y-1">
-              <span className="font-bold block">Ollama AI Evaluation Issue:</span>
+              <span className="font-bold block">{providerLabel} AI Evaluation Issue:</span>
               <p>{evalError}</p>
             </div>
           )}

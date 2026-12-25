@@ -37,7 +37,10 @@ export interface HealthData {
   status: string;
   version: string;
   database: string;
-  ollama: string;
+  ai: string;
+  ai_provider?: string | null;
+  ai_model?: string | null;
+  ai_fallback_chain?: string[] | null;
 }
 
 export interface ProfileData {
@@ -780,8 +783,10 @@ export interface AdminSettingsData {
   app_name: string;
   app_version: string;
   environment: string;
-  ollama_model: string;
-  ollama_base_url: string;
+  ai_provider?: string | null;
+  ai_model?: string | null;
+  ai_fallback_models?: string | null;
+  privacy_mode?: string | null;
   jwt_expiration_minutes: number;
   database_url_masked: string;
   registration_enabled: boolean;

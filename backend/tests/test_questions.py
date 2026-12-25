@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient
 
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 
 SAMPLE_AI_QUESTIONS_OUTPUT = json.dumps({
     "questions": [
@@ -70,7 +70,7 @@ async def test_get_random_question(client: AsyncClient, auth_headers: dict[str, 
 @pytest.mark.asyncio
 async def test_generate_ai_questions(client: AsyncClient, auth_headers: dict[str, str]):
     """POST /api/v1/questions/generate synthesizes AI questions explicitly marked as 'AI-generated practice question'."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_QUESTIONS_OUTPUT
 
         req_body = {
@@ -114,9 +114,9 @@ async def test_save_and_unsave_question(client: AsyncClient, auth_headers: dict[
 
 @pytest.mark.asyncio
 async def test_generate_ai_questions_offline_fallback(client: AsyncClient, auth_headers: dict[str, str]):
-    """POST /api/v1/questions/generate succeeds even when Ollama raises ConnectionError."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
-        mock_generate.side_effect = ConnectionError("Ollama unreachable")
+    """POST /api/v1/questions/generate succeeds even when Gemini raises ConnectionError."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
+        mock_generate.side_effect = ConnectionError("Gemini unreachable")
 
         req_body = {
             "topic": "SQL Indexing",
@@ -137,8 +137,8 @@ async def test_generate_ai_questions_offline_fallback(client: AsyncClient, auth_
 
 @pytest.mark.asyncio
 async def test_generate_ai_questions_malformed_json_fallback(client: AsyncClient, auth_headers: dict[str, str]):
-    """POST /api/v1/questions/generate recovers gracefully when Ollama returns non-JSON text."""
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    """POST /api/v1/questions/generate recovers gracefully when Gemini returns non-JSON text."""
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = "Here are questions: 1. Explain B-Tree. 2. What is WAL?"
 
         req_body = {

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import api, { APIError, type QuestionData } from "../lib/api";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import AILoadingState from "../components/ui/AILoadingState";
 
 const CATEGORIES = [
   "All",
@@ -566,128 +567,146 @@ export default function QuestionBank() {
                   Synthesize custom practice items explicitly marked as &quot;AI-generated practice question&quot;.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowGenModal(false)}
-                className="p-1 rounded-lg text-surface-200/60 hover:text-white hover:bg-white/10"
-              >
-                &times;
-              </button>
+              {!generating && (
+                <button
+                  type="button"
+                  onClick={() => setShowGenModal(false)}
+                  className="p-1 rounded-lg text-surface-200/60 hover:text-white hover:bg-white/10"
+                >
+                  &times;
+                </button>
+              )}
             </div>
 
-            {genError && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
-                {genError}
-              </div>
+            {generating ? (
+              <AILoadingState
+                compact
+                title={`Generating ${genCount} ${genDifficulty} Questions`}
+                subtitle={`Crafting ${genCategory.toLowerCase()} practice questions for ${genRole || "your target role"}${genTopic.trim() ? ` on ${genTopic.trim()}` : ""}...`}
+                steps={[
+                  "Connecting to AI reasoning engine...",
+                  `Analyzing ${genRole || "target role"} competencies...`,
+                  `Drafting ${genCount} ${genDifficulty.toLowerCase()} ${genCategory.toLowerCase()} questions...`,
+                  "Writing detailed answer guides & explanations...",
+                  "Saving questions to your Question Bank...",
+                ]}
+              />
+            ) : (
+              <>
+                {genError && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                    {genError}
+                  </div>
+                )}
+
+                <div className="space-y-4 text-xs">
+                  <div>
+                    <label className="block text-surface-200/70 font-medium mb-1">Target Job Role</label>
+                    <input
+                      type="text"
+                      value={genRole}
+                      onChange={(e) => setGenRole(e.target.value)}
+                      placeholder="e.g. Frontend Engineer, Data Analyst..."
+                      className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-surface-200/70 font-medium mb-1">Category</label>
+                      <select
+                        value={genCategory}
+                        onChange={(e) => setGenCategory(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                      >
+                        {CATEGORIES.filter((c) => c !== "All").map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-surface-200/70 font-medium mb-1">Difficulty</label>
+                      <select
+                        value={genDifficulty}
+                        onChange={(e) => setGenDifficulty(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                      >
+                        {DIFFICULTIES.filter((d) => d !== "All").map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-surface-200/70 font-medium mb-1">Specific Topic / Technology</label>
+                    <input
+                      type="text"
+                      value={genTopic}
+                      onChange={(e) => setGenTopic(e.target.value)}
+                      placeholder="e.g. System Architecture, Redux, PostgreSQL Indexing..."
+                      className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-surface-200 font-medium">Number of Questions (Up to 25)</label>
+                      <span className="font-bold text-brand-300 bg-brand-500/20 px-2 py-0.5 rounded text-[11px] border border-brand-500/30">
+                        {genCount} Questions
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mb-2">
+                      {[5, 10, 15, 20, 25].map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => setGenCount(cnt)}
+                          className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            genCount === cnt
+                              ? "bg-brand-600 text-white shadow-md shadow-brand-600/30 border border-brand-400"
+                              : "bg-surface-950 text-surface-300 hover:bg-surface-800 border border-white/10"
+                          }`}
+                        >
+                          {cnt}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={25}
+                      value={genCount}
+                      onChange={(e) => setGenCount(parseInt(e.target.value))}
+                      className="w-full accent-brand-500 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowGenModal(false)}
+                    className="px-4 py-2 rounded-xl bg-surface-800 text-surface-200 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={generating}
+                    className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
+                  >
+                    Generate Questions
+                  </button>
+                </div>
+              </>
             )}
-
-            <div className="space-y-4 text-xs">
-              <div>
-                <label className="block text-surface-200/70 font-medium mb-1">Target Job Role</label>
-                <input
-                  type="text"
-                  value={genRole}
-                  onChange={(e) => setGenRole(e.target.value)}
-                  placeholder="e.g. Frontend Engineer, Data Analyst..."
-                  className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-surface-200/70 font-medium mb-1">Category</label>
-                  <select
-                    value={genCategory}
-                    onChange={(e) => setGenCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                  >
-                    {CATEGORIES.filter((c) => c !== "All").map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-surface-200/70 font-medium mb-1">Difficulty</label>
-                  <select
-                    value={genDifficulty}
-                    onChange={(e) => setGenDifficulty(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                  >
-                    {DIFFICULTIES.filter((d) => d !== "All").map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-surface-200/70 font-medium mb-1">Specific Topic / Technology</label>
-                <input
-                  type="text"
-                  value={genTopic}
-                  onChange={(e) => setGenTopic(e.target.value)}
-                  placeholder="e.g. System Architecture, Redux, PostgreSQL Indexing..."
-                  className="w-full px-3 py-2 rounded-xl bg-surface-950 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-surface-200 font-medium">Number of Questions (Up to 25)</label>
-                  <span className="font-bold text-brand-300 bg-brand-500/20 px-2 py-0.5 rounded text-[11px] border border-brand-500/30">
-                    {genCount} Questions
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mb-2">
-                  {[5, 10, 15, 20, 25].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      onClick={() => setGenCount(cnt)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        genCount === cnt
-                          ? "bg-brand-600 text-white shadow-md shadow-brand-600/30 border border-brand-400"
-                          : "bg-surface-950 text-surface-300 hover:bg-surface-800 border border-white/10"
-                      }`}
-                    >
-                      {cnt}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={25}
-                  value={genCount}
-                  onChange={(e) => setGenCount(parseInt(e.target.value))}
-                  className="w-full accent-brand-500 cursor-pointer"
-                />
-              </div>
-
-            </div>
-
-            <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowGenModal(false)}
-                className="px-4 py-2 rounded-xl bg-surface-800 text-surface-200 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                disabled={generating}
-                className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
-              >
-                {generating ? <LoadingSpinner size="sm" /> : "Generate Questions"}
-              </button>
-            </div>
           </form>
         </div>
       )}

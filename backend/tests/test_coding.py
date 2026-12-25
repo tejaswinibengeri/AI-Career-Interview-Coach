@@ -8,9 +8,9 @@ from httpx import AsyncClient
 
 
 @pytest.fixture(autouse=True)
-def mock_ollama_provider():
-    """Autouse fixture to prevent real Ollama network timeouts during tests."""
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+def mock_gemini_provider():
+    """Autouse fixture to prevent real Gemini network timeouts during tests."""
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = '{"hint": "Use two pointers", "explanation": "Move left and right pointers towards center."}'
         yield mock_gen
 
@@ -145,7 +145,7 @@ async def test_get_submissions_history(client: AsyncClient, auth_headers: dict[s
 
 @pytest.mark.asyncio
 async def test_get_ai_coding_hint(client: AsyncClient, auth_headers: dict[str, str]):
-    """POST /api/v1/coding/challenges/{id}/hint returns Ollama AI hints."""
+    """POST /api/v1/coding/challenges/{id}/hint returns Gemini AI hints."""
     ch_res = await client.get("/api/v1/coding/challenges/two-sum", headers=auth_headers)
     ch_id = ch_res.json()["data"]["id"]
 

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/layout/Layout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
+import { AIProviderProvider } from "./context/AIProviderContext";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -44,6 +45,7 @@ import NotFound from "./pages/NotFound";
 export default function App() {
   return (
     <AuthProvider>
+      <AIProviderProvider>
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
@@ -250,6 +252,7 @@ export default function App() {
 
 
 
+      </AIProviderProvider>
     </AuthProvider>
   );
 }

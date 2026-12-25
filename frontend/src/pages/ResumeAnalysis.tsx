@@ -2,24 +2,26 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import api, { APIError, type ResumeAnalysisData, type ResumeData } from "../lib/api";
 import AILoadingState from "../components/ui/AILoadingState";
+import { useAIProvider } from "../context/AIProviderContext";
 
 
 export default function ResumeAnalysis() {
   const { id } = useParams<{ id: string }>();
   const resumeId = Number(id);
+  const { providerLabel } = useAIProvider();
 
   const [resume, setResume] = useState<ResumeData | null>(null);
   const [analysis, setAnalysis] = useState<ResumeAnalysisData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [isOllamaOffline, setIsOllamaOffline] = useState<boolean>(false);
+  const [isAIOffline, setIsAIOffline] = useState<boolean>(false);
 
   const loadData = useCallback(async () => {
     if (!resumeId) return;
     setLoading(true);
     setError(null);
-    setIsOllamaOffline(false);
+    setIsAIOffline(false);
 
     try {
       // Fetch resume metadata
@@ -39,8 +41,8 @@ export default function ResumeAnalysis() {
           // No analysis existing yet — trigger first time analysis
           await runAnalysis();
         } else if (err instanceof APIError && err.status === 503) {
-          setIsOllamaOffline(true);
-          setError("AI Analysis Service (Ollama) is currently offline.");
+          setIsAIOffline(true);
+          setError(`AI Analysis Service (${providerLabel}) is currently offline.`);
         } else if (err instanceof APIError) {
           setError(err.message);
         }
@@ -60,7 +62,7 @@ export default function ResumeAnalysis() {
     if (!resumeId) return;
     setAnalyzing(true);
     setError(null);
-    setIsOllamaOffline(false);
+    setIsAIOffline(false);
 
     try {
       const res = await api.analyzeResume(resumeId, undefined, force);
@@ -69,8 +71,8 @@ export default function ResumeAnalysis() {
       }
     } catch (err) {
       if (err instanceof APIError && err.status === 503) {
-        setIsOllamaOffline(true);
-        setError("AI Analysis Service (Ollama) is currently unavailable. Ensure Ollama is running.");
+        setIsAIOffline(true);
+        setError(`AI Analysis Service (${providerLabel}) is currently unavailable. Please try again shortly.`);
       } else if (err instanceof APIError) {
         setError(err.message);
       } else {
@@ -103,7 +105,7 @@ export default function ResumeAnalysis() {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
         <AILoadingState
-          title="Ollama AI Resume ATS Evaluation"
+          title={`${providerLabel} AI Resume ATS Evaluation`}
           subtitle="Extracting skills, inspecting section formatting, and scoring ATS compatibility..."
           steps={[
             "Parsing resume document text & section headers...",
@@ -116,7 +118,7 @@ export default function ResumeAnalysis() {
     );
   }
 
-  if (isOllamaOffline) {
+  if (isAIOffline) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="max-w-xl mx-auto rounded-2xl bg-surface-900 border border-amber-500/30 p-8 text-center space-y-5 shadow-2xl">
@@ -127,9 +129,9 @@ export default function ResumeAnalysis() {
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-white">AI Service Unavailable (Ollama)</h2>
+            <h2 className="text-xl font-bold text-white">AI Service Unavailable ({providerLabel})</h2>
             <p className="text-xs text-surface-200/70 leading-relaxed">
-              The local Ollama LLM provider is currently offline or unreachable at <code className="text-amber-300">http://localhost:11434</code>. Please ensure the Ollama service is running.
+              The {providerLabel} AI service is temporarily unreachable or rate-limited. Please try again in a moment.
             </p>
           </div>
 

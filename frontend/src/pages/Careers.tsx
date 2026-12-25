@@ -2,9 +2,12 @@ import { useEffect, useState, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api, { APIError, type OccupationData } from "../lib/api";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import AILoadingState from "../components/ui/AILoadingState";
+import { useAIProvider } from "../context/AIProviderContext";
 
 export default function Careers() {
   const navigate = useNavigate();
+  const { providerLabel } = useAIProvider();
 
   const [query, setQuery] = useState<string>("");
   const [careers, setCareers] = useState<OccupationData[]>([]);
@@ -71,7 +74,7 @@ export default function Careers() {
       navigate("/career/skill-gap");
     } catch (err) {
       if (err instanceof APIError && err.status === 503) {
-        setError("AI Service (Ollama) is currently offline. Ensure Ollama is running to generate AI skill gap reports.");
+        setError(`AI Service (${providerLabel}) is currently offline. Please try again shortly.`);
       } else if (err instanceof APIError) {
         setError(err.message);
       } else {
@@ -83,6 +86,19 @@ export default function Careers() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in">
+      {analyzingGap && (
+        <AILoadingState
+          overlay
+          title="Analyzing Skill Gap"
+          subtitle="Comparing your verified skills against O*NET occupation requirements..."
+          steps={[
+            "Connecting to AI reasoning engine...",
+            "Computing skill overlap and readiness ratio...",
+            "Identifying high-priority missing competencies...",
+            "Generating personalized learning recommendations...",
+          ]}
+        />
+      )}
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

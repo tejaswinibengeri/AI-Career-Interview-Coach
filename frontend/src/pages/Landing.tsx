@@ -151,7 +151,11 @@ export default function Landing() {
               <div className="space-y-3">
                 <StatusRow label="API Server" status="connected" version={health.data?.version} />
                 <StatusRow label="Database" status={health.data?.database ?? "unavailable"} />
-                <StatusRow label="AI Engine (Ollama)" status={health.data?.ollama ?? "unavailable"} />
+                <StatusRow
+                  label="AI Engine (Gemini)"
+                  status={health.data?.ai ?? "unavailable"}
+                  version={health.data?.ai_model ?? undefined}
+                />
               </div>
             )}
           </div>

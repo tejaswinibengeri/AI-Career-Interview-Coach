@@ -95,7 +95,7 @@ async def generate_questions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> APIEnvelope[List[QuestionResponse]]:
-    """Generate structured practice questions using Ollama, explicitly marked as 'AI-generated practice question'."""
+    """Generate structured practice questions using Gemini, explicitly marked as 'AI-generated practice question'."""
     questions = await generate_ai_questions(db, user=current_user, request=body)
     return APIEnvelope(
         status="success",

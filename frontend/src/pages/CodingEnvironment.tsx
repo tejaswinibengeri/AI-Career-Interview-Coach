@@ -6,6 +6,7 @@ import api, {
   type CodingChallengeData,
   type CodingSubmissionData,
 } from "../lib/api";
+import AILoadingState from "../components/ui/AILoadingState";
 
 type LeftTab = "problem" | "submissions" | "ai_hint";
 
@@ -29,9 +30,10 @@ export default function CodingEnvironment() {
   const [submissions, setSubmissions] = useState<CodingSubmissionData[]>([]);
   const [loadingSubmissions, setLoadingSubmissions] = useState<boolean>(false);
 
-  // AI Hint state
+  // AI Hint & Similar Challenge state
   const [aiHint, setAiHint] = useState<CodingAIHintData | null>(null);
   const [loadingHint, setLoadingHint] = useState<boolean>(false);
+  const [generatingSimilar, setGeneratingSimilar] = useState<boolean>(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -171,6 +173,19 @@ export default function CodingEnvironment() {
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fade-in">
+      {generatingSimilar && (
+        <AILoadingState
+          overlay
+          title="Generating Similar Coding Challenge"
+          subtitle={`Creating a fresh ${challenge.difficulty.toLowerCase()} ${challenge.category} problem inspired by "${challenge.title}"...`}
+          steps={[
+            "Connecting to AI reasoning engine...",
+            "Designing problem constraints & edge cases...",
+            "Building starter template & test suite...",
+            "Opening your new challenge workspace...",
+          ]}
+        />
+      )}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-900 border border-white/10 rounded-2xl p-4 sm:px-6 shadow-xl">
         <div className="flex items-center gap-3">
@@ -214,7 +229,9 @@ export default function CodingEnvironment() {
           </span>
 
           <button
+            disabled={generatingSimilar}
             onClick={async () => {
+              setGeneratingSimilar(true);
               try {
                 const res = await api.generateCustomCodingChallenge(challenge.title, challenge.category, challenge.difficulty);
                 if (res.data) {
@@ -222,12 +239,14 @@ export default function CodingEnvironment() {
                 }
               } catch {
                 navigate("/coding");
+              } finally {
+                setGeneratingSimilar(false);
               }
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold cursor-pointer transition-all flex items-center gap-1.5"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold cursor-pointer transition-all flex items-center gap-1.5 disabled:opacity-50"
             title="Generate a similar problem using AI"
           >
-            <span>✨ New Similar Challenge</span>
+            <span>{generatingSimilar ? "Generating..." : "✨ New Similar Challenge"}</span>
           </button>
         </div>
       </div>
@@ -347,9 +366,9 @@ export default function CodingEnvironment() {
             {activeTab === "ai_hint" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-brand-500/10 border border-brand-500/20 space-y-2">
-                  <h3 className="text-xs font-bold text-brand-300 uppercase tracking-wider">Ollama AI Coding Coach</h3>
+                  <h3 className="text-xs font-bold text-brand-300 uppercase tracking-wider">AI Coding Coach</h3>
                   <p className="text-xs text-surface-200/80">
-                    Ask Ollama AI for algorithm guidance based on your current code. (Ollama provides hints, but does not decide whether test cases pass).
+                    Ask the AI coach for algorithm guidance based on your current code. (Hints guide your approach; test execution decides pass/fail).
                   </p>
                   <button
                     onClick={handleFetchAIHint}
@@ -360,7 +379,20 @@ export default function CodingEnvironment() {
                   </button>
                 </div>
 
-                {aiHint && (
+                {loadingHint && (
+                  <AILoadingState
+                    compact
+                    title="Generating AI Coding Hint"
+                    subtitle="Reviewing your code structure and problem constraints..."
+                    steps={[
+                      "Inspecting your current implementation...",
+                      "Identifying key algorithmic insight...",
+                      "Drafting a guided hint without spoiling the answer...",
+                    ]}
+                  />
+                )}
+
+                {aiHint && !loadingHint && (
                   <div className="space-y-4 pt-2">
                     <div className="p-4 rounded-xl bg-surface-800/80 border border-white/10 space-y-1">
                       <h4 className="font-bold text-emerald-400 text-[11px] uppercase tracking-wider">Algorithm Hint</h4>

@@ -1,6 +1,6 @@
 # app.integrations.ai
 """
-AI provider package.
+AI provider package — Google Gemini only.
 
 Usage
 -----
@@ -8,34 +8,22 @@ Import ``get_ai_provider`` everywhere you need an AI backend:
 
     from app.integrations.ai import get_ai_provider
 
-    provider = get_ai_provider()          # Gemini if key set, else Ollama
+    provider = get_ai_provider()          # GeminiProvider (ordered model fallback chain)
     result   = await provider.generate(prompt)
-
-The selection logic:
-  • GEMINI_API_KEY is set in .env  → GeminiProvider (google/gemini-2.0-flash-exp)
-  • GEMINI_API_KEY is empty / unset → OllamaProvider (local llama3)
 """
 
-from app.core.config import settings
 from app.integrations.ai.base import AIProvider
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
+
+
+def get_active_provider_label() -> str:
+    """Return the human-readable name of the active AI provider."""
+    return "Gemini"
 
 
 def get_ai_provider() -> AIProvider:
-    """Return the best available AI provider.
-
-    Decision order:
-    1. ``GeminiProvider`` — when ``GEMINI_API_KEY`` is set in the environment.
-    2. ``OllamaProvider`` — fallback when no Gemini key is configured.
-
-    Returns:
-        An :class:`AIProvider` instance ready for ``await provider.generate()``.
-    """
-    if getattr(settings, "GEMINI_API_KEY", ""):
-        from app.integrations.ai.gemini import GeminiProvider  # lazy import
-
-        return GeminiProvider()
-    return OllamaProvider()
+    """Return the configured Gemini AI provider instance."""
+    return GeminiProvider()
 
 
-__all__ = ["AIProvider", "OllamaProvider", "get_ai_provider"]
+__all__ = ["AIProvider", "GeminiProvider", "get_active_provider_label", "get_ai_provider"]

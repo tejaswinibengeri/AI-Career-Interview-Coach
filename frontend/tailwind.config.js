@@ -53,6 +53,9 @@ export default {
         'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
         'slide-in-right': 'slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         'slide-in-left': 'slideInLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'shimmer-slide': 'shimmerSlide 1.8s ease-in-out infinite',
+        'orbit-slow': 'spin 3.2s linear infinite',
+        'orbit-reverse': 'orbitReverse 2.4s linear infinite',
       },
       keyframes: {
         fadeIn: {
@@ -74,6 +77,14 @@ export default {
         slideInLeft: {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(0)' },
+        },
+        shimmerSlide: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(220%)' },
+        },
+        orbitReverse: {
+          '0%': { transform: 'rotate(360deg)' },
+          '100%': { transform: 'rotate(0deg)' },
         },
       },
     },

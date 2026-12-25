@@ -1,5 +1,5 @@
 """
-Tests for AI Mock Interview APIs and Ollama integration evaluation.
+Tests for AI Mock Interview APIs and Gemini integration evaluation.
 """
 
 from unittest.mock import AsyncMock, patch
@@ -10,10 +10,10 @@ from app.models.user import User
 
 
 @pytest.fixture(autouse=True)
-def mock_ollama_provider():
-    """Autouse fixture to prevent real Ollama network timeouts during tests unless explicitly overridden."""
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
-        mock_gen.side_effect = ConnectionError("Ollama offline in test sandbox")
+def mock_gemini_provider():
+    """Autouse fixture to prevent real Gemini network timeouts during tests unless explicitly overridden."""
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
+        mock_gen.side_effect = ConnectionError("Gemini offline in test sandbox")
         yield mock_gen
 
 
@@ -80,8 +80,8 @@ async def test_get_interview_session_by_id(client: AsyncClient, auth_headers: di
 
 
 @pytest.mark.asyncio
-async def test_submit_answer_and_evaluate_with_ollama(client: AsyncClient, auth_headers: dict[str, str]):
-    """Test submitting answer and obtaining 6-metric evaluation via mocked Ollama response."""
+async def test_submit_answer_and_evaluate_with_gemini(client: AsyncClient, auth_headers: dict[str, str]):
+    """Test submitting answer and obtaining 6-metric evaluation via mocked Gemini response."""
     create_res = await client.post(
         "/api/v1/interviews",
         json={"role": "Software Engineer", "difficulty": "Easy", "total_questions": 1},
@@ -107,7 +107,7 @@ async def test_submit_answer_and_evaluate_with_ollama(client: AsyncClient, auth_
     }
     """
 
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = mock_eval_json
 
         answer_payload = {
@@ -154,7 +154,7 @@ async def test_get_interview_results(client: AsyncClient, auth_headers: dict[str
     }
     """
 
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
         mock_gen.return_value = mock_eval_json
         await client.post(
             f"/api/v1/interviews/{session_id}/answer",
@@ -174,8 +174,8 @@ async def test_get_interview_results(client: AsyncClient, auth_headers: dict[str
 
 
 @pytest.mark.asyncio
-async def test_ollama_failure_handling(client: AsyncClient, auth_headers: dict[str, str]):
-    """Test that Ollama connection failure returns 503 and does not complete evaluation falsely."""
+async def test_gemini_failure_handling(client: AsyncClient, auth_headers: dict[str, str]):
+    """Test that Gemini connection failure returns 503 and does not complete evaluation falsely."""
     create_res = await client.post(
         "/api/v1/interviews",
         json={"role": "Cloud Architect", "difficulty": "Hard", "total_questions": 1},
@@ -185,8 +185,8 @@ async def test_ollama_failure_handling(client: AsyncClient, auth_headers: dict[s
     session_id = session_data["id"]
     active_q_id = session_data["current_question"]["id"]
 
-    with patch("app.integrations.ai.ollama.OllamaProvider.generate", new_callable=AsyncMock) as mock_gen:
-        mock_gen.side_effect = ConnectionError("Ollama host offline")
+    with patch("app.integrations.ai.gemini.GeminiProvider.generate", new_callable=AsyncMock) as mock_gen:
+        mock_gen.side_effect = ConnectionError("Gemini host offline")
 
         res = await client.post(
             f"/api/v1/interviews/{session_id}/answer",
@@ -194,7 +194,7 @@ async def test_ollama_failure_handling(client: AsyncClient, auth_headers: dict[s
             headers=auth_headers,
         )
         assert res.status_code == 503
-        assert "Ollama" in res.json()["message"]
+        assert "Gemini" in res.json()["message"]
 
     # Verify session remains in_progress and not falsely marked completed
     check_res = await client.get(f"/api/v1/interviews/{session_id}", headers=auth_headers)

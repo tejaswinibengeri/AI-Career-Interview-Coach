@@ -37,7 +37,12 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         settings.APP_VERSION,
     )
     logger.info("Database: %s", settings.DATABASE_URL.split("@")[-1])  # log host only
-    logger.info("Ollama: %s (model=%s)", settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL)
+    logger.info(
+        "AI provider: Gemini (%s -> %s) [key_configured=%s]",
+        settings.GEMINI_MODEL,
+        settings.GEMINI_FALLBACK_MODELS or "none",
+        bool(settings.GEMINI_API_KEY),
+    )
 
     # Ensure uploads directory structure exists
     try:
@@ -69,14 +74,6 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("Could not auto-initialize tables on startup: %s", exc)
 
-    # Pre-warm Ollama LLM model in background to eliminate user cold-start latency
-    try:
-        import asyncio
-        from app.integrations.ai.ollama import OllamaProvider, close_shared_client
-        asyncio.create_task(OllamaProvider().warmup())
-    except Exception as e:
-        logger.debug("Could not initiate LLM warmup: %s", e)
-
     # Start daily email scheduler (7 AM IST cron for training summaries)
     try:
         from app.core.scheduler import start_scheduler
@@ -93,7 +90,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:
         pass
     try:
-        from app.integrations.ai.ollama import close_shared_client
+        from app.integrations.ai.gemini import close_shared_client
         await close_shared_client()
     except Exception:
         pass

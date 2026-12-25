@@ -1,5 +1,5 @@
 """
-Health check endpoint — verifies database and Ollama connectivity.
+Health check endpoint — verifies database and Google Gemini AI connectivity.
 """
 
 import logging
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
     "/health",
     response_model=APIResponse[HealthData],
     summary="Service health check",
-    description="Returns the health status of the API, database, and Ollama AI service.",
+    description="Returns the health status of the API, database, and Google Gemini AI service.",
 )
 async def health_check(db: AsyncSession = Depends(get_db)) -> APIResponse[HealthData]:
     """Check connectivity to all dependent services."""
@@ -34,14 +34,21 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> APIResponse[Health
         logger.error("Database health check failed: %s", exc)
         db_status = "unavailable"
 
-    # --- AI check (Gemini or Ollama) ---
+    # --- Google Gemini AI check ---
     ai_status = "unavailable"
+    ai_model_name = settings.GEMINI_MODEL
+    ai_fallback_chain: list[str] = []
     try:
         provider = get_ai_provider()
+        if hasattr(provider, "model_chain"):
+            ai_model_name = provider.model
+            ai_fallback_chain = [f"gemini:{m}" for m in provider.model_chain]
         if await provider.health_check():
             ai_status = "connected"
+            if getattr(provider, "last_used_model", None):
+                ai_model_name = provider.last_used_model
     except Exception as exc:
-        logger.warning("AI health check failed: %s", exc)
+        logger.warning("Gemini AI health check failed: %s", exc)
 
     # --- Overall status ---
     overall = "healthy" if db_status == "connected" else "degraded"
@@ -50,7 +57,10 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> APIResponse[Health
         status=overall,
         version=settings.APP_VERSION,
         database=db_status,
-        ollama=ai_status,
+        ai=ai_status,
+        ai_provider="gemini",
+        ai_model=ai_model_name,
+        ai_fallback_chain=ai_fallback_chain,
     )
 
     return APIResponse[HealthData](

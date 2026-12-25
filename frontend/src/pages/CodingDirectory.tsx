@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { APIError, type CodingChallengeData } from "../lib/api";
+import AILoadingState from "../components/ui/AILoadingState";
 
 const CATEGORIES = ["All", "DSA", "Python", "SQL", "Arrays & Strings", "Dynamic Programming", "Trees & Graphs"];
 const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
@@ -270,70 +271,86 @@ export default function CodingDirectory() {
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <span>✨</span> Generate Custom AI Coding Challenge
               </h2>
-              <button onClick={() => setShowGenModal(false)} className="text-surface-200/60 hover:text-white text-lg">
-                ✕
-              </button>
+              {!generating && (
+                <button onClick={() => setShowGenModal(false)} className="text-surface-200/60 hover:text-white text-lg">
+                  ✕
+                </button>
+              )}
             </div>
 
-            <form onSubmit={handleGenerateAIChallenge} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-surface-200 mb-1">Target Skill, Topic or Technology</label>
-                <input
-                  type="text"
-                  required
-                  value={genTopic}
-                  onChange={(e) => setGenTopic(e.target.value)}
-                  placeholder="e.g. FastAPI Middleware, PostgreSQL Indexing, Binary Trees, System Design Cache..."
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-800 border border-white/10 text-white placeholder-surface-200/40 text-xs focus:outline-none focus:border-brand-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
+            {generating ? (
+              <AILoadingState
+                compact
+                title="Generating Custom Coding Challenge"
+                subtitle={`Designing a ${genDifficulty.toLowerCase()} ${genCategory} problem on "${genTopic.trim() || "your topic"}"...`}
+                steps={[
+                  "Connecting to AI reasoning engine...",
+                  `Formulating ${genDifficulty.toLowerCase()} ${genCategory} problem prompt...`,
+                  "Building starter code & example walkthroughs...",
+                  "Generating executable test cases for the sandbox...",
+                ]}
+              />
+            ) : (
+              <form onSubmit={handleGenerateAIChallenge} className="space-y-4">
                 <div>
-                  <label className="block font-semibold text-surface-200 mb-1">Category</label>
-                  <select
-                    value={genCategory}
-                    onChange={(e) => setGenCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-800 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                  >
-                    <option value="Python">Python</option>
-                    <option value="SQL">SQL / PostgreSQL</option>
-                    <option value="DSA">Data Structures (DSA)</option>
-                    <option value="System Design">System Design</option>
-                  </select>
+                  <label className="block text-xs font-semibold text-surface-200 mb-1">Target Skill, Topic or Technology</label>
+                  <input
+                    type="text"
+                    required
+                    value={genTopic}
+                    onChange={(e) => setGenTopic(e.target.value)}
+                    placeholder="e.g. FastAPI Middleware, PostgreSQL Indexing, Binary Trees, System Design Cache..."
+                    className="w-full px-4 py-2.5 rounded-xl bg-surface-800 border border-white/10 text-white placeholder-surface-200/40 text-xs focus:outline-none focus:border-brand-500"
+                  />
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-surface-200 mb-1">Difficulty</label>
-                  <select
-                    value={genDifficulty}
-                    onChange={(e) => setGenDifficulty(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-800 border border-white/10 text-white focus:outline-none focus:border-brand-500"
-                  >
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                  </select>
-                </div>
-              </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="block font-semibold text-surface-200 mb-1">Category</label>
+                    <select
+                      value={genCategory}
+                      onChange={(e) => setGenCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-surface-800 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                    >
+                      <option value="Python">Python</option>
+                      <option value="SQL">SQL / PostgreSQL</option>
+                      <option value="DSA">Data Structures (DSA)</option>
+                      <option value="System Design">System Design</option>
+                    </select>
+                  </div>
 
-              <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowGenModal(false)}
-                  className="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs font-semibold text-surface-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={generating}
-                  className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  {generating ? "Generating AI Challenge..." : "Generate & Open Challenge"}
-                </button>
-              </div>
-            </form>
+                  <div>
+                    <label className="block font-semibold text-surface-200 mb-1">Difficulty</label>
+                    <select
+                      value={genDifficulty}
+                      onChange={(e) => setGenDifficulty(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-surface-800 border border-white/10 text-white focus:outline-none focus:border-brand-500"
+                    >
+                      <option value="Easy">Easy</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowGenModal(false)}
+                    className="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs font-semibold text-surface-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={generating}
+                    className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                  >
+                    Generate &amp; Open Challenge
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { APIError, type InterviewSessionData, type ProfileData } from "../lib/api";
+import AILoadingState from "../components/ui/AILoadingState";
+import { useAIProvider } from "../context/AIProviderContext";
 
 const POPULAR_ROLES = [
   "Software Engineer",
@@ -16,6 +18,7 @@ const POPULAR_ROLES = [
 
 export default function InterviewSetup() {
   const navigate = useNavigate();
+  const { providerLabel, status: aiStatus } = useAIProvider();
   const [role, setRole] = useState<string>("Software Engineer");
   const [difficulty, setDifficulty] = useState<string>("Medium");
   const [totalQuestions, setTotalQuestions] = useState<number>(3);
@@ -98,6 +101,19 @@ export default function InterviewSetup() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in">
+      {loading && (
+        <AILoadingState
+          overlay
+          title={`Preparing ${totalQuestions} Interview Questions`}
+          subtitle={`Setting up your ${difficulty.toLowerCase()} mock interview session for ${role.trim() || "your target role"}...`}
+          steps={[
+            "Connecting to AI reasoning engine...",
+            `Curating ${difficulty.toLowerCase()} questions for ${role.trim() || "target role"}...`,
+            "Balancing technical depth & scenario coverage...",
+            "Initializing your live interview room...",
+          ]}
+        />
+      )}
       {/* Header Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900/60 via-surface-900 to-purple-950/40 border border-white/10 p-6 sm:p-8 shadow-2xl">
         <div className="relative z-10 max-w-3xl space-y-3">
@@ -108,7 +124,7 @@ export default function InterviewSetup() {
             Module 10 • AI Mock Interview Room
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Practice Real-Time Interviews with Ollama AI
+            Practice Real-Time Interviews with {providerLabel} AI
           </h1>
           <p className="text-sm text-surface-200/80 leading-relaxed">
             Select your target role and difficulty to simulate a live interview. Get evaluated across 6 key metrics: Technical Correctness, Relevance, Completeness, Communication, Structure, and Clarity.
@@ -128,8 +144,22 @@ export default function InterviewSetup() {
           <div className="col-span-2 sm:col-span-1 bg-surface-800/50 backdrop-blur-md rounded-xl p-3.5 border border-white/5">
             <p className="text-[11px] font-medium text-surface-200/60 uppercase tracking-wider">AI Provider Status</p>
             <div className="flex items-center gap-2 mt-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-xs font-semibold text-surface-200">Ollama Connected</span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  aiStatus === "connected"
+                    ? "bg-emerald-500 animate-pulse"
+                    : aiStatus === "checking"
+                      ? "bg-amber-400 animate-pulse"
+                      : "bg-red-400"
+                }`}
+              />
+              <span className="text-xs font-semibold text-surface-200">
+                {aiStatus === "connected"
+                  ? `${providerLabel} Connected`
+                  : aiStatus === "checking"
+                    ? `Checking ${providerLabel}...`
+                    : `${providerLabel} Unavailable`}
+              </span>
             </div>
           </div>
         </div>

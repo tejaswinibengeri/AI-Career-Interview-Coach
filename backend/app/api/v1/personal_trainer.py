@@ -48,7 +48,7 @@ async def investigate_goal_and_create_plan(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Investigate candidate's goal, decompose prerequisites with Ollama, and generate a day-by-day plan."""
+    """Investigate candidate's goal, decompose prerequisites with Gemini, and generate a day-by-day plan."""
     plan = await personal_trainer_service.generate_training_plan(db, current_user, request)
     return APIEnvelope(
         status="success",

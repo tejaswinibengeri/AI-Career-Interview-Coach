@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, get_password_hash
-from app.integrations.ai.ollama import OllamaProvider
+from app.integrations.ai.gemini import GeminiProvider
 from app.integrations.jobs.adzuna import AdzunaJobProvider
 from app.integrations.jobs.base import NormalizedJobData
 from app.models.user import User
@@ -47,7 +47,7 @@ async def test_match_resume_to_job_success(client: AsyncClient, auth_headers: di
         search_res = await client.get("/api/v1/jobs?q=Python", headers=auth_headers)
         job_id = search_res.json()["data"][0]["id"]
 
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_JOB_MATCH_OUTPUT
 
         response = await client.post(f"/api/v1/jobs/{job_id}/match", headers=auth_headers)
@@ -69,15 +69,15 @@ async def test_match_resume_to_job_success(client: AsyncClient, auth_headers: di
 
 
 @pytest.mark.asyncio
-async def test_job_match_ollama_unavailable(client: AsyncClient, auth_headers: dict[str, str]):
-    """When Ollama is offline, matching returns 503 Service Unavailable."""
+async def test_job_match_gemini_unavailable(client: AsyncClient, auth_headers: dict[str, str]):
+    """When Gemini is offline, matching returns 503 Service Unavailable."""
     with patch.object(AdzunaJobProvider, "search_jobs", new_callable=AsyncMock) as mock_search:
         mock_search.return_value = SAMPLE_NORMALIZED_JOBS
         search_res = await client.get("/api/v1/jobs?q=Python", headers=auth_headers)
         job_id = search_res.json()["data"][0]["id"]
 
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
-        mock_generate.side_effect = ConnectionError("Ollama unreachable")
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
+        mock_generate.side_effect = ConnectionError("Gemini unreachable")
 
         response = await client.post(f"/api/v1/jobs/{job_id}/match", headers=auth_headers)
         assert response.status_code == 503
@@ -94,7 +94,7 @@ async def test_user_isolation_job_match(
         search_res = await client.get("/api/v1/jobs?q=Python", headers=auth_headers)
         job_id = search_res.json()["data"][0]["id"]
 
-    with patch.object(OllamaProvider, "generate", new_callable=AsyncMock) as mock_generate:
+    with patch.object(GeminiProvider, "generate", new_callable=AsyncMock) as mock_generate:
         mock_generate.return_value = SAMPLE_AI_JOB_MATCH_OUTPUT
         await client.post(f"/api/v1/jobs/{job_id}/match", headers=auth_headers)
 

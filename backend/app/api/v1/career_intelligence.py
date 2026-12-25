@@ -35,7 +35,7 @@ router = APIRouter(prefix="/career-intelligence", tags=["Career Intelligence"])
 @router.post(
     "/analyze-jd",
     response_model=APIEnvelope[JobDescriptionAnalysisResponse],
-    summary="Analyze a raw job description using Ollama",
+    summary="Analyze a raw job description using Gemini",
 )
 async def analyze_job_description_endpoint(
     payload: JobDescriptionAnalyzeRequest,
@@ -128,7 +128,7 @@ async def get_cover_letters_endpoint(
 @router.post(
     "/cold-email/generate",
     response_model=APIEnvelope[ColdEmailResponse],
-    summary="Generate personalized cold outreach email using Ollama",
+    summary="Generate personalized cold outreach email using Gemini",
 )
 async def generate_cold_email_endpoint(
     payload: ColdEmailGenerateRequest,

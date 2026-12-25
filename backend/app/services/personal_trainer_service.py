@@ -20,6 +20,7 @@ from app.core.exceptions import AppException
 from app.integrations.ai.json_utils import extract_and_parse_json
 from app.integrations.ai import get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import PERSONAL_TRAINER_SYSTEM_PROMPT
 from app.models.personal_trainer import (
     PersonalTrainerSettings,
     TrainingDay,
@@ -92,7 +93,7 @@ async def get_user_resume_skills(db: AsyncSession, user: User) -> list[str]:
             "React", "Node.js", "SQL", "PostgreSQL", "MySQL", "MongoDB",
             "Docker", "Kubernetes", "AWS", "Azure", "GCP", "Git", "Linux",
             "Machine Learning", "Deep Learning", "PyTorch", "TensorFlow",
-            "DSA", "REST API", "GraphQL", "System Design", "Ollama", "Pandas", "NumPy"
+            "DSA", "REST API", "GraphQL", "System Design", "Gemini", "Pandas", "NumPy"
         ]
         text_lower = raw_text.lower()
         for kw in common_tech_keywords:
@@ -103,7 +104,7 @@ async def get_user_resume_skills(db: AsyncSession, user: User) -> list[str]:
 
 
 # =============================================================================
-# 2. Dynamic Training Plan Generation (Ollama + Anti-Hallucination)
+# 2. Dynamic Training Plan Generation (Gemini + Anti-Hallucination)
 # =============================================================================
 
 PLAN_SYSTEM_PROMPT = """You are an elite AI Personal Learning Manager and Technical Career Coach.
@@ -300,7 +301,7 @@ async def generate_training_plan(
     for p in res.scalars().all():
         p.is_active = False
 
-    # 3. Call Ollama for deep reasoning and task generation
+    # 3. Call Gemini for deep reasoning and task generation
     max_daily_minutes = int(request.daily_hours * 60)
     user_skills_str = ", ".join(request.current_skills) if request.current_skills else "None specified"
 
@@ -324,25 +325,25 @@ Ensure EVERY day has granular tasks with estimated_minutes that sum to <= {max_d
         provider = get_ai_provider()
         is_healthy = await provider.health_check()
         if is_healthy:
-            full_prompt = (
-                PLAN_SYSTEM_PROMPT.format(
+            sys_prompt = (
+                PERSONAL_TRAINER_SYSTEM_PROMPT
+                + "\n\n"
+                + PLAN_SYSTEM_PROMPT.format(
                     daily_hours=request.daily_hours,
                     max_daily_minutes=max_daily_minutes,
                 )
-                + "\n\n"
-                + user_prompt
             )
             raw_response = await provider.generate(
-                full_prompt,
+                user_prompt,
+                system_prompt=sys_prompt,
                 format="json",
                 options={"temperature": 0.2, "num_predict": 3000},
-                timeout=45.0,
             )
             parsed = extract_and_parse_json(raw_response)
             if parsed and isinstance(parsed, dict) and "days" in parsed and len(parsed["days"]) > 0:
                 parsed_plan = parsed
     except Exception as exc:
-        logger.warning("Ollama plan generation fell back to deterministic generator: %s", exc)
+        logger.warning("Gemini plan generation fell back to deterministic generator: %s", exc)
 
     if not parsed_plan:
         parsed_plan = _build_deterministic_deep_plan(

@@ -1,7 +1,7 @@
 """
 Interview Question Bank Service.
 Manages curated question repositories, seeding standard questions, user bookmarking,
-and generating AI practice questions via Ollama (marked as 'AI-generated practice question').
+and generating AI practice questions via Gemini (marked as 'AI-generated practice question').
 """
 
 import asyncio
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppException
 from app.integrations.ai import get_ai_provider
 from app.integrations.ai.base import AIProvider
+from app.integrations.ai.prompts import QUESTION_BANK_SYSTEM_PROMPT
 from app.models.question import Question, SavedQuestion
 from app.models.user import User
 from app.schemas.question import (
@@ -678,7 +679,7 @@ async def generate_ai_questions(
     request: GenerateQuestionsRequest,
     ai_provider: AIProvider | None = None,
 ) -> list[QuestionResponse]:
-    """Generate personalized practice questions via Ollama or robust AI question synthesis."""
+    """Generate personalized practice questions via Gemini or robust AI question synthesis."""
     provider = ai_provider or get_ai_provider()
     prompt = GENERATE_QUESTIONS_PROMPT.format(
         count=request.count,
@@ -689,17 +690,20 @@ async def generate_ai_questions(
     )
 
     raw_response = None
+    # Scale output token budget with requested question count so 10-25 items never truncate
+    token_budget = min(4096, max(1200, request.count * 260))
     try:
         raw_response = await asyncio.wait_for(
             provider.generate(
                 prompt,
+                system_prompt=QUESTION_BANK_SYSTEM_PROMPT,
                 format="json",
-                options={"num_predict": 1000, "num_ctx": 4096, "temperature": 0.2},
+                options={"num_predict": token_budget, "num_ctx": 4096, "temperature": 0.25},
             ),
-            timeout=90.0,
+            timeout=50.0,
         )
     except Exception as exc:
-        logger.warning("Ollama AI question generation call failed or timed out: %s", exc)
+        logger.warning("Gemini AI question generation call failed or timed out: %s", exc)
 
     from app.integrations.ai.json_utils import extract_and_parse_json
 

@@ -30,7 +30,7 @@ async def trigger_resume_analysis(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> APIEnvelope[ResumeAnalysisResponse]:
-    """Perform Ollama AI analysis and transparent ATS scoring on target resume."""
+    """Perform Gemini AI analysis and transparent ATS scoring on target resume."""
     analysis = await analyze_user_resume(
         db, user=current_user, resume_id=id, version_id=version_id, force=force
     )
