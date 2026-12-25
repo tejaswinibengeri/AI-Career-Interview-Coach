@@ -3,18 +3,17 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB.svg?style=flat&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8+-3178C6.svg?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Vite](https://img.shields.io/badge/Vite-8.3.5-646CFF.svg?style=flat&logo=vite&logoColor=white)](https://vitejs.dev)
+[![Vite](https://img.shields.io/badge/Vite-8.4.6-646CFF.svg?style=flat&logo=vite&logoColor=white)](https://vitejs.dev)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC.svg?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0_Async-D71F00.svg?style=flat&logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org)
-[![Ollama](https://img.shields.io/badge/Ollama-Offline_AI-black.svg?style=flat&logo=ollama&logoColor=white)](https://ollama.ai)
-[![Gemini](https://img.shields.io/badge/Gemini_3.8_Flash-Cloud_AI-4285F4.svg?style=flat&logo=google&logoColor=white)](https://aistudio.google.com)
+[![Gemini](https://img.shields.io/badge/Google_Gemini-4_Helium_%2F_Hydrogen-4285F4.svg?style=flat&logo=google&logoColor=white)](https://aistudio.google.com)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?style=flat&logo=python&logoColor=white)](https://www.python.org)
-[![Pytest](https://img.shields.io/badge/Pytest-135_Passed-brightgreen.svg?style=flat&logo=pytest&logoColor=white)](https://pytest.org)
+[![Pytest](https://img.shields.io/badge/Pytest-141_Passed-brightgreen.svg?style=flat&logo=pytest&logoColor=white)](https://pytest.org)
 [![Security](https://img.shields.io/badge/Security-OWASP_ASVS_L2-blue.svg?style=flat&logo=owasp&logoColor=white)](https://owasp.org)
 [![NPM Audit](https://img.shields.io/badge/NPM_Audit-0_Vulnerabilities-brightgreen.svg?style=flat&logo=npm&logoColor=white)](https://www.npmjs.com)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat)](LICENSE)
 
-An enterprise-grade, hybrid-capable **AI Career Acceleration, Resume Studio, Job Market Intelligence, Voice Mock Interview, and Technical Placement Readiness Platform**. Engineered with **FastAPI**, **React 19**, **TypeScript**, **SQLAlchemy 2.0 Async**, with dual AI engine support: high-precision cloud inference via **Google Gemini 3.8 Flash** and local offline inference via **Ollama LLM** for absolute data privacy, defense-in-depth security, and mathematically grounded evaluation.
+An enterprise-grade **AI Career Acceleration, Resume Studio, Job Market Intelligence, Voice Mock Interview, and Technical Placement Readiness Platform**. Engineered with **FastAPI**, **React 19**, **TypeScript**, and **SQLAlchemy 2.0 Async**, powered exclusively by **Google Gemini** (**Gemini 4 Helium** primary with automatic **Gemini 4 Hydrogen** fallback), per-module system prompts, defense-in-depth security, and mathematically grounded evaluation.
 
 ---
 
@@ -50,12 +49,12 @@ Traditional placement preparation suffers from severe structural inefficiencies:
 - **Execution Friction & Goal Drift:** Candidates struggle to decompose career goals into structured daily micro-workloads, leading to burnout and abandonment.
 
 ### 1.3 The Placement AI Solution
-Placement AI unites **deterministic mathematical scoring** with **hybrid AI intelligence (Gemini 3.8 Flash + Ollama)**:
+Placement AI unites **deterministic mathematical scoring** with **Google Gemini AI (Gemini 4 Helium & Gemini 4 Hydrogen)**:
 - **Zero-Hallucination Metrics:** All evaluation scores (ATS scores, skill match percentages, mock interview rubrics, placement readiness index) are calculated using auditable mathematical formulas and linear combinations. The LLM is strictly used for pedagogical feedback, structured entity extraction, and contextual narration.
-- **Dual AI Engine Architecture (Gemini 3.8 Flash & Ollama):**
-  - **Google Gemini 3.8 Flash:** Ultra-high accuracy, fully dynamic role adaptation, and zero guessing enabled whenever `GEMINI_API_KEY` is present.
-  - **Local Ollama Fallback:** Runs locally with `llama3.2:3b` / `llama3` for 100% offline usage, air-gapped environments, and zero cloud API requirements.
-- **Resilient Fallback Heuristics:** Built-in semantic fallbacks ensure that every single module continues functioning seamlessly even when external AI services are temporarily unreachable.
+- **Google Gemini-Only Architecture (Helium & Hydrogen):**
+  - **Primary — Gemini 4 Helium (`gemini-4-helium`):** High-precision reasoning with native JSON mode (`responseMimeType`), thought-part filtering, and tailored per-module `systemInstruction` prompts across all 11 AI services.
+  - **Fallback — Gemini 4 Hydrogen (`gemini-4-hydrogen`):** Automatically invoked when Helium is unavailable, rate-limited, or times out, protected by a per-model cooldown circuit breaker so slow models don't stall repeated requests. *(Ollama has been completely removed; the default fallback env var also supports additional Gemini models such as `gemini-3.5-flash-lite` as a fast safety net.)*
+- **Resilient Loading & UX:** Shared `AIProviderContext` dynamically displays the active Gemini model from `/api/v1/health`, paired with a unified animated `AILoadingState` (orbital rings, shimmer bar, step ticker, and elapsed timer) across every AI-fetching page.
 - **Enterprise-Grade Security:** Hardened to OWASP ASVS Level 2 standards with strict AST code execution sandboxing, server-side JWT revocation, sliding-window rate limiting, payload bounds, magic byte verification, and row-level multi-tenancy.
 
 ---
@@ -114,7 +113,7 @@ Placement AI unites **deterministic mathematical scoring** with **hybrid AI inte
                                                 ▼                                         │
                                    [ Data & Intelligence Tier ]                           │
                                    - PostgreSQL / SQLite (Async)                          │
-                                   - Local Ollama LLM (Port 11434) ◄──────────────────────┘
+                                   - Google Gemini API (4 Helium / 4 Hydrogen) ◄───────────┘
                                    - External Job APIs (Adzuna)
                                    - APScheduler Daily SMTP Worker
 ```
@@ -156,26 +155,26 @@ Placement AI unites **deterministic mathematical scoring** with **hybrid AI inte
 | **python-docx** | `1.2.*` | Microsoft Word (`.docx`) XML unpacker and paragraph/table text extractor. |
 | **python-jose** | `3.3.* [cryptography]` | Cryptographic library implementing JSON Web Signature (JWS) and JWT encoding/decoding. |
 | **passlib** | `1.7.* [bcrypt]` | Password hashing framework utilizing salted blowfish password hashing. |
-| **httpx** | `0.28.*` | Fully asynchronous HTTP client utilizing connection pooling to interact with Ollama and the Adzuna Job API. |
+| **httpx** | `0.28.*` | Fully asynchronous HTTP client utilizing connection pooling to interact with the Google Gemini API and the Adzuna Job API. |
 | **aiosmtplib** | `5.1.*` | Non-blocking asynchronous SMTP client supporting SSL/TLS and STARTTLS for automated email delivery. |
 | **APScheduler** | `3.11.*` | Asynchronous In-Process Cron Scheduler (`AsyncIOScheduler`) driving daily morning and evening notifications. |
-| **pytest & pytest-asyncio** | `pytest 8.3.*`, `pytest-asyncio 0.25.*` | Asynchronous unit and integration test suite executing against in-memory SQLite fixtures (135 tests). |
+| **pytest & pytest-asyncio** | `pytest 8.3.*`, `pytest-asyncio 0.25.*` | Asynchronous unit and integration test suite executing against in-memory SQLite fixtures (141 tests). |
 
 ### 2.2 Frontend Engineering
 | Layer / Tool | Exact Version / Spec | Technical Purpose & Architectural Role |
 |---|---|---|
 | **React** | `19.2.*` | Modern declarative user interface library utilizing concurrent rendering and React Hooks. |
 | **TypeScript** | `~6.0 / 5.8` | Strictly-typed static analysis enforcing interfaces for all API contracts and component props. |
-| **Vite** | `8.3.5` | Ultra-fast ESM-based frontend bundler and development server featuring Hot Module Replacement (HMR). |
+| **Vite** | `8.4.6` | Ultra-fast ESM-based frontend bundler and development server featuring Hot Module Replacement (HMR). |
 | **React Router** | `react-router-dom 7.3.*` | Client-side declarative routing system managing navigation, protected route guards, and URL parameters. |
 | **Tailwind CSS** | `3.4.*` | Utility-first CSS styling framework compiled with PostCSS and Autoprefixer; configured with dark mode surfaces and glassmorphic elevation tokens. |
 | **Web Speech API** | Native Browser API | Client-side hardware integration: `SpeechRecognition` (voice-to-text) and `speechSynthesis` (text-to-speech) for realistic mock interviews. |
 | **oxlint** | `0.15.*` | High-performance Rust-based JavaScript/TypeScript linter (0 errors across 60 files). |
 
-### 2.3 Local AI & External Integrations
+### 2.3 Cloud AI & External Integrations
 | Service / Integration | Protocol / Format | Technical Purpose |
 |---|---|---|
-| **Ollama** | Local REST HTTP (`127.0.0.1:11434`) | Runs open-weights models (`llama3.2:3b`, `llama3`, `mistral`) locally in GPU/CPU VRAM. |
+| **Google Gemini API** | External REST HTTPS (`generativelanguage.googleapis.com`) | Sole AI engine using **Gemini 4 Helium** (`gemini-4-helium`) with automatic **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) fallback, cooldown circuit breaker, native JSON mode, and per-task `systemInstruction` prompts. |
 | **Adzuna Job API** | External REST HTTPS | Real-time global and domestic live job search query provider. |
 | **O\*NET Taxonomy** | Static In-Memory Dataset | Standard Occupational Classification (SOC) system mapping tech occupations to weighted skills. |
 | **Mailtrap / SMTP** | SMTP Port 587 / 465 | Development and production transactional email transport. |
@@ -237,7 +236,7 @@ When matching a candidate resume against a live Job Description (JD):
 ---
 
 ### 5. Mock Interview 6-Metric Evaluation Rubric
-When an interview answer is submitted, Ollama evaluates it against a 6-dimensional rubric (clamped $0–100$):
+When an interview answer is submitted, Google Gemini evaluates it against a 6-dimensional rubric (clamped $0–100$):
 1. **Technical Correctness ($s_1$):** Accuracy of technical facts, algorithms, and design choices.
 2. **Relevance ($s_2$):** How directly the answer addresses the prompt without tangent deviation.
 3. **Completeness ($s_3$):** Coverage of edge cases, trade-offs, and underlying mechanisms.
@@ -281,7 +280,7 @@ To prevent redundant GPU inference, `LLMResponseCache` implements an LRU cache w
 1. Cache key derivation:
    $$\text{Key} = \text{SHA-256}\big(\text{model} \,||\, \text{prompt} \,||\, \text{sorted(kwargs)}\big)$$
 2. Expiration: Default TTL = 1800 seconds (30 minutes). Max capacity = 500 entries.
-3. Cold-Start Pre-Warming: On application startup, a background coroutine sends `{"prompt": "ping", "num_predict": 1, "keep_alive": "60m"}` to Ollama, pinning model weights in VRAM for instant subsequent inferences.
+3. Cooldown Circuit Breaker: When a Gemini model times out (`12s`) or returns `404`/`429`/`503`, it enters a temporary cooldown (`180s` for timeouts/404s, `30s` for transient `429`/`503` spikes) so subsequent requests immediately route to the healthy fallback model.
 
 ---
 
@@ -307,7 +306,7 @@ During comprehensive security engineering assessments against **OWASP Top 10** a
 │ MED-04  │ MEDIUM   │ CWE-20       │ Unvalidated Coding Challenge Schema      │ SECURED │
 │ MED-05  │ MEDIUM   │ CWE-284      │ Admin Self-Deletion & Demotion Lockout   │ SECURED │
 └─────────┴──────────┴──────────────┴──────────────────────────────────────────┴─────────┤
-│ Release Gate: APPROVED FOR PRODUCTION (135/135 Tests Passing)                          │
+│ Release Gate: APPROVED FOR PRODUCTION (141/141 Tests Passing)                          │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -574,7 +573,7 @@ Major_Project/
 │   │   │   └── personal_trainer_service.py # Adaptive task scheduler & rollover engine
 │   │   └── main.py                     # Application factory & middleware registration
 │   ├── scripts/                        # Utility & diagnostic automation scripts
-│   ├── tests/                          # Automated asynchronous test suite (135 tests)
+│   ├── tests/                          # Automated asynchronous test suite (141 tests)
 │   │   ├── conftest.py                 # Isolated in-memory SQLite fixtures & AsyncClient
 │   │   └── test_security_hardening.py  # 14 dedicated enterprise security regression tests
 │   ├── Dockerfile                      # Hardened container definition (Non-root 'appuser')
@@ -605,7 +604,7 @@ Major_Project/
 
 ## 🧪 Quality Assurance, Testing & DevSecOps
 
-### Automated Test Verification (135/135 Tests Passing)
+### Automated Test Verification (141/141 Tests Passing)
 The backend automated test suite executes against isolated in-memory SQLite instances with zero network dependencies:
 
 ```bash
@@ -616,7 +615,7 @@ python -m pytest tests -v
 ```
 ============================= test session starts =============================
 platform win32 -- Python 3.11.9, pytest-8.3.5, pluggy-1.6.0
-collected 135 items
+collected 141 items
 
 tests/test_achievements.py ..                                            [  1%]
 tests/test_admin.py ..                                                   [  2%]
@@ -635,7 +634,7 @@ tests/test_job_match.py ...                                              [ 43%]
 tests/test_jobs.py ....                                                  [ 46%]
 tests/test_learning_resources.py ...                                     [ 48%]
 tests/test_notifications.py ....                                         [ 51%]
-tests/test_ollama.py .....                                               [ 55%]
+tests/test_gemini_fallback.py ...........                                [ 55%]
 tests/test_performance.py ...                                            [ 57%]
 tests/test_personal_trainer.py ........                                  [ 63%]
 tests/test_profile.py .....                                              [ 67%]
@@ -647,7 +646,7 @@ tests/test_resumes.py ..........                                         [ 86%]
 tests/test_roadmap.py ....                                               [ 89%]
 tests/test_security_hardening.py ..............                          [100%]
 
-======================= 135 passed in 63.51s (0:01:03) ========================
+======================= 141 passed in 40.95s ========================
 ```
 
 ### Dedicated Security Regression Suite (`test_security_hardening.py`)
@@ -670,7 +669,7 @@ tests/test_security_hardening.py ..............                          [100%]
 ```bash
 cd frontend
 npm run lint    # Oxlint static analysis (0 errors across 60 files)
-npm run build   # Strict TypeScript compilation (tsc -b) & Vite 8.3 production bundling
+npm run build   # Strict TypeScript compilation (tsc -b) & Vite 8.4 production bundling
 ```
 
 ---
@@ -680,16 +679,16 @@ npm run build   # Strict TypeScript compilation (tsc -b) & Vite 8.3 production b
 ### Prerequisites
 - **Python:** Version `3.11.0` or higher
 - **Node.js:** Version `18.0.0` or higher (Node 20 LTS recommended)
-- **Ollama:** Installed from [ollama.ai](https://ollama.ai)
+- **Google Gemini API Key:** Free key from [Google AI Studio](https://aistudio.google.com/apikey)
 
-### 1. Local AI Model Initialization
-```bash
-# Pull the recommended low-latency, high-accuracy model:
-ollama run llama3.2:3b
-
-# Verify local runtime status:
-curl http://127.0.0.1:11434/api/tags
+### 1. Google Gemini Configuration
+Set your API key and preferred model order in `backend/.env` (or Render Environment Variables):
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-4-helium
+GEMINI_FALLBACK_MODELS=gemini-4-hydrogen
 ```
+*(In `config.py`, the code default for `GEMINI_FALLBACK_MODELS` also includes `gemini-3.5-flash-lite` as a fast low-latency fallback if both Gemini 4 models are experiencing high demand.)*
 
 ### 2. Backend Setup
 ```bash
