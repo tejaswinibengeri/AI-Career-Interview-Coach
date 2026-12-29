@@ -33,6 +33,7 @@ export default function CodingEnvironment() {
   // AI Hint & Similar Challenge state
   const [aiHint, setAiHint] = useState<CodingAIHintData | null>(null);
   const [loadingHint, setLoadingHint] = useState<boolean>(false);
+  const [hintError, setHintError] = useState<string | null>(null);
   const [generatingSimilar, setGeneratingSimilar] = useState<boolean>(false);
 
   useEffect(() => {
@@ -125,13 +126,20 @@ export default function CodingEnvironment() {
     if (!challenge) return;
 
     setLoadingHint(true);
+    setHintError(null);
     try {
       const res = await api.getCodingAIHint(challenge.id, code);
       if (res.data) {
         setAiHint(res.data);
+      } else {
+        setHintError("AI hint is temporarily unavailable. Please try again shortly.");
       }
     } catch (err) {
-      console.error("AI Hint error:", err);
+      if (err instanceof APIError) {
+        setHintError(err.message);
+      } else {
+        setHintError("AI hint is temporarily unavailable. Please try again shortly.");
+      }
     } finally {
       setLoadingHint(false);
     }
@@ -390,6 +398,15 @@ export default function CodingEnvironment() {
                       "Drafting a guided hint without spoiling the answer...",
                     ]}
                   />
+                )}
+
+                {hintError && !loadingHint && (
+                  <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 flex items-start gap-3 text-red-300 text-xs animate-fade-in">
+                    <svg className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                    </svg>
+                    <span>{hintError}</span>
+                  </div>
                 )}
 
                 {aiHint && !loadingHint && (

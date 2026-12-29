@@ -16,6 +16,25 @@ from app.integrations.jobs.base import JobProvider, NormalizedJobData
 logger = logging.getLogger(__name__)
 
 
+_COUNTRY_CURRENCY: dict[str, str] = {
+    "in": "INR",
+    "gb": "GBP",
+    "us": "USD",
+    "ca": "CAD",
+    "au": "AUD",
+    "nz": "NZD",
+    "sg": "SGD",
+    "de": "EUR",
+    "fr": "EUR",
+    "nl": "EUR",
+    "it": "EUR",
+    "es": "EUR",
+    "at": "EUR",
+    "be": "EUR",
+    "pl": "EUR",
+}
+
+
 class AdzunaJobProvider(JobProvider):
     """Adzuna Job API implementation."""
 
@@ -27,15 +46,17 @@ class AdzunaJobProvider(JobProvider):
         base_url: str | None = None,
         timeout: float = 10.0,
     ):
-        self.app_id = app_id or settings.JOB_PROVIDER_API_ID or settings.ADZUNA_APP_ID
-        self.app_key = app_key or settings.JOB_PROVIDER_API_KEY or settings.ADZUNA_APP_KEY
-        self.country = (country or settings.ADZUNA_COUNTRY or "us").lower()
+        self.app_id = app_id or settings.ADZUNA_APP_ID or settings.JOB_PROVIDER_API_ID
+        self.app_key = app_key or settings.ADZUNA_APP_KEY or settings.JOB_PROVIDER_API_KEY
+        self.country = (country or settings.ADZUNA_COUNTRY or "in").lower()
+        self.currency = _COUNTRY_CURRENCY.get(self.country, "USD")
         self.timeout = timeout
-        self.base_url = (
-            base_url
-            or settings.JOB_PROVIDER_URL
-            or f"https://api.adzuna.com/v1/api/jobs/{self.country}/search"
-        ).rstrip("/")
+
+        raw_url = (base_url or settings.JOB_PROVIDER_URL or "").strip()
+        # Guard against accidentally pointing at the Adzuna developer portal webpage
+        if not raw_url or "developer.adzuna.com" in raw_url.lower() or "/api/jobs/" not in raw_url.lower():
+            raw_url = f"https://api.adzuna.com/v1/api/jobs/{self.country}/search"
+        self.base_url = raw_url.rstrip("/")
 
     def _normalize_item(self, item: dict[str, Any]) -> NormalizedJobData:
         """Normalize an Adzuna API JSON result item into NormalizedJobData schema."""
@@ -45,7 +66,8 @@ class AdzunaJobProvider(JobProvider):
         company = company_data.get("display_name", "Confidential Company") if isinstance(company_data, dict) else "Company"
 
         loc_data = item.get("location", {})
-        location = loc_data.get("display_name", "Remote / USA") if isinstance(loc_data, dict) else "USA"
+        default_loc = self.country.upper()
+        location = loc_data.get("display_name", default_loc) if isinstance(loc_data, dict) else default_loc
 
         desc = item.get("description", "")
         clean_desc = html.unescape(desc)
@@ -70,7 +92,7 @@ class AdzunaJobProvider(JobProvider):
             description=clean_desc,
             salary_min=item.get("salary_min"),
             salary_max=item.get("salary_max"),
-            salary_currency="USD",
+            salary_currency=self.currency,
             redirect_url=item.get("redirect_url", "#"),
             posted_at=posted_at,
         )

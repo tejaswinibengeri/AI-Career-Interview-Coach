@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # --- Security / JWT ---
     JWT_SECRET: str = "change-me-to-a-random-secret-in-production"
     JWT_ALGORITHM: str = "HS256"
-    JWT_EXPIRATION_MINUTES: int = 30
+    JWT_EXPIRATION_MINUTES: int = 1440
     RATE_LIMIT_ENABLED: bool = True
     MAX_REQUEST_BODY_BYTES: int = 15 * 1024 * 1024  # 15 MB
 
@@ -98,9 +98,11 @@ class Settings(BaseSettings):
                 return [origin.strip() for origin in v.split(",") if origin.strip()]
         return v
 
-    @field_validator("DATABASE_URL", "DATABASE_URL_SYNC", mode="after")
+    @field_validator("DATABASE_URL", mode="after")
     @classmethod
-    def resolve_sqlite_path(cls, v: str) -> str:
+    def normalize_async_database_url(cls, v: str) -> str:
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
         if v.startswith("sqlite") and "///./" in v:
             from pathlib import Path
             backend_dir = Path(__file__).resolve().parent.parent.parent
@@ -108,7 +110,61 @@ class Settings(BaseSettings):
             abs_db = (backend_dir / rel_part).resolve()
             prefix = v.split("///./")[0] + "///"
             return f"{prefix}{abs_db.as_posix()}"
-        return v
+
+        raw = v.strip()
+        if raw.startswith("postgres://"):
+            raw = "postgresql+asyncpg://" + raw[len("postgres://"):]
+        elif raw.startswith("postgresql://"):
+            raw = "postgresql+asyncpg://" + raw[len("postgresql://"):]
+
+        if raw.startswith("postgresql+asyncpg://"):
+            parts = urlsplit(raw)
+            params = []
+            has_ssl = False
+            for key, val in parse_qsl(parts.query, keep_blank_values=True):
+                low_key = key.lower()
+                if low_key == "channel_binding":
+                    continue
+                if low_key == "sslmode":
+                    if val.lower() in ("require", "verify-full", "verify-ca"):
+                        params.append(("ssl", "require"))
+                        has_ssl = True
+                    continue
+                if low_key == "ssl":
+                    has_ssl = True
+                params.append((key, val))
+            if has_ssl:
+                # Deduplicate ssl keys while preserving order
+                seen_ssl = False
+                deduped = []
+                for k, val in params:
+                    if k.lower() == "ssl":
+                        if seen_ssl:
+                            continue
+                        seen_ssl = True
+                    deduped.append((k, val))
+                params = deduped
+            return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
+        return raw
+
+    @field_validator("DATABASE_URL_SYNC", mode="after")
+    @classmethod
+    def normalize_sync_database_url(cls, v: str) -> str:
+        if v.startswith("sqlite") and "///./" in v:
+            from pathlib import Path
+            backend_dir = Path(__file__).resolve().parent.parent.parent
+            rel_part = v.split("///./")[-1]
+            abs_db = (backend_dir / rel_part).resolve()
+            prefix = v.split("///./")[0] + "///"
+            return f"{prefix}{abs_db.as_posix()}"
+
+        raw = v.strip()
+        if raw.startswith("postgres://"):
+            return "postgresql://" + raw[len("postgres://"):]
+        if raw.startswith("postgresql+asyncpg://"):
+            return "postgresql://" + raw[len("postgresql+asyncpg://"):]
+        return raw
 
     @field_validator("JWT_SECRET", mode="after")
     @classmethod

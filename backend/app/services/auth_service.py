@@ -3,7 +3,7 @@ Authentication business logic and database interactions.
 """
 
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,8 +25,8 @@ async def register_user(db: AsyncSession, data: UserRegisterRequest) -> User:
     """
     normalized_email = data.email.strip().lower()
 
-    # Check for existing email
-    query = select(User).where(User.email == normalized_email)
+    # Check for existing email (case-insensitive)
+    query = select(User).where(func.lower(User.email) == normalized_email)
     result = await db.execute(query)
     existing_user = result.scalar_one_or_none()
 
@@ -71,7 +71,7 @@ async def authenticate_user(db: AsyncSession, data: UserLoginRequest) -> User:
     query = (
         select(User)
         .options(selectinload(User.profile))
-        .where(User.email == normalized_email)
+        .where(func.lower(User.email) == normalized_email)
     )
     result = await db.execute(query)
     user = result.scalar_one_or_none()
@@ -109,7 +109,7 @@ async def create_password_reset_token(db: AsyncSession, email: str) -> tuple[Use
         tuple[User | None, str | None]: The user and generated token if found, else (None, None).
     """
     normalized_email = email.strip().lower()
-    query = select(User).where(User.email == normalized_email)
+    query = select(User).where(func.lower(User.email) == normalized_email)
     result = await db.execute(query)
     user = result.scalar_one_or_none()
 
@@ -195,7 +195,7 @@ async def seed_demo_users_if_empty(db: AsyncSession) -> None:
             graduation_year=2024,
             experience="1 year",
             preferred_location="Remote",
-            work_preference="Full-time",
+            work_preference="Remote",
             career_goal="Become a Senior Full Stack Engineer specializing in React and Python.",
             skills=["Python", "FastAPI", "React", "TypeScript", "SQL", "Git", "Docker"],
         )

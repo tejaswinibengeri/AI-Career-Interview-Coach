@@ -88,17 +88,33 @@ async def test_save_and_unsave_job(client: AsyncClient, auth_headers: dict[str, 
 
 
 @pytest.mark.asyncio
-async def test_job_provider_failure_returns_503(client: AsyncClient, auth_headers: dict[str, str]):
-    """When external provider is unconfigured or fails, returns 503 with standard exact error message."""
+async def test_job_provider_failure_returns_resilient_fallback(
+    client: AsyncClient, auth_headers: dict[str, str]
+):
+    """When external provider is unconfigured or fails, returns 200 with resilient job board links."""
     with patch.object(AdzunaJobProvider, "search_jobs", new_callable=AsyncMock) as mock_search:
         mock_search.side_effect = ConnectionError("Job provider unreachable")
 
-        response = await client.get("/api/v1/jobs?q=Developer", headers=auth_headers)
-        assert response.status_code == 503
+        response = await client.get(
+            "/api/v1/jobs?q=Ai+Engineer&location=Bangalore", headers=auth_headers
+        )
+        assert response.status_code == 200
 
         payload = response.json()
-        assert payload["status"] == "error"
-        assert payload["message"] == "Job search is temporarily unavailable. Please try again later."
+        assert payload["status"] == "success"
+        data = payload["data"]
+        assert len(data) >= 3
+
+        urls = [item["redirect_url"] for item in data]
+        assert any("linkedin.com/jobs/search/" in u for u in urls)
+        assert any("naukri.com/" in u for u in urls)
+        assert any("indeed.com/jobs" in u for u in urls)
+
+        # Fallback board items should also be bookmarkable
+        job_id = data[0]["id"]
+        save_res = await client.post(f"/api/v1/jobs/{job_id}/save", headers=auth_headers)
+        assert save_res.status_code == 200
+        assert save_res.json()["data"]["is_saved"] is True
 
 
 @pytest.mark.asyncio

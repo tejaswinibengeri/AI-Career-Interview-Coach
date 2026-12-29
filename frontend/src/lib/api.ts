@@ -1041,6 +1041,13 @@ async function request<T>(
     }
 
     if (!response.ok) {
+      if (response.status === 401 && token && !endpoint.startsWith("/api/v1/auth/")) {
+        removeStoredToken();
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
+      }
+
       let validationMsg: string | null = null;
       if (Array.isArray(body?.details) && body.details.length > 0) {
         const item = body.details[0];
@@ -1322,6 +1329,55 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ question_id: questionId, user_answer: userAnswer }),
     });
+  },
+
+  transcribeInterviewAudio: async (
+    audioBlob: Blob
+  ): Promise<APIResponse<{ transcript: string }>> => {
+    const mime = (audioBlob.type || "audio/webm").toLowerCase();
+    const ext = mime.includes("ogg")
+      ? "ogg"
+      : mime.includes("mp4") || mime.includes("m4a")
+      ? "mp4"
+      : mime.includes("wav")
+      ? "wav"
+      : "webm";
+
+    const formData = new FormData();
+    formData.append("audio", audioBlob, `recording.${ext}`);
+
+    const url = buildApiUrl("/api/v1/interviews/transcribe");
+    const token = getStoredToken();
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: formData,
+      });
+
+      let body: any = {};
+      const text = await response.text();
+      if (text) {
+        try {
+          body = JSON.parse(text);
+        } catch {
+          body = { message: text };
+        }
+      }
+      if (!response.ok) {
+        const errorMsg =
+          body?.message ||
+          (typeof body?.detail === "string" ? body.detail : null) ||
+          "Audio transcription failed";
+        throw new APIError(errorMsg, response.status, body?.details || body?.detail);
+      }
+      return body as APIResponse<{ transcript: string }>;
+    } catch (error) {
+      if (error instanceof APIError) throw error;
+      throw new APIError(error instanceof Error ? error.message : "Transcription network error", 0);
+    }
   },
 
   getInterviewResults: (id: number) => {

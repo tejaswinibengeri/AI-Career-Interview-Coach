@@ -233,12 +233,12 @@ async def get_admin_audit_logs(db: AsyncSession, limit: int = 50) -> list[AdminA
 
     # 3. Recent Coding Submissions
     c_res = await db.execute(
-        select(CodingSubmission).order_by(CodingSubmission.created_at.desc()).limit(20)
+        select(CodingSubmission).order_by(CodingSubmission.submitted_at.desc()).limit(20)
     )
     for cs in c_res.scalars().all():
         logs.append(
             AdminAuditLogItem(
-                timestamp=cs.created_at,
+                timestamp=cs.submitted_at,
                 event_type="CODING_SUBMISSION",
                 description=f"Code challenge evaluated in {cs.language} [Verdict: {cs.status}]",
                 actor=f"User ID #{cs.user_id}",

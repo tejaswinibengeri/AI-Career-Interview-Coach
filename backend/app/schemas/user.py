@@ -40,6 +40,16 @@ class UserRegisterRequest(BaseModel):
     email: EmailStr = Field(..., description="Valid email address")
     password: str = Field(..., min_length=8, max_length=128, description="Password (min 8 characters)")
 
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: Any) -> Any:
+        return v.strip().lower() if isinstance(v, str) else v
+
     @field_validator("password")
     @classmethod
     def check_password_strength(cls, v: str) -> str:
@@ -52,11 +62,21 @@ class UserLoginRequest(BaseModel):
     email: EmailStr = Field(..., description="Email address")
     password: str = Field(..., min_length=1, description="Account password")
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: Any) -> Any:
+        return v.strip().lower() if isinstance(v, str) else v
+
 
 class ForgotPasswordRequest(BaseModel):
     """Payload for initiating password reset."""
 
     email: EmailStr = Field(..., description="Account email address")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: Any) -> Any:
+        return v.strip().lower() if isinstance(v, str) else v
 
 
 class ResetPasswordRequest(BaseModel):
@@ -100,6 +120,11 @@ class ProfileUpdateRequest(BaseModel):
     preferred_location: str | None = Field(None, max_length=255, description="Preferred work city or country")
     work_preference: str | None = Field(None, max_length=50, description="Remote / Hybrid / On-site")
     career_goal: str | None = Field(None, description="Detailed career goals and aspirations")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
 
 
 class ProfileResponse(BaseModel):

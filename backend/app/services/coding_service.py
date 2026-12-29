@@ -429,23 +429,58 @@ async def generate_ai_coding_challenge(
             examples = [{"input": "records table with active and inactive rows", "output": "Filtered rows where status = 'active' ordered by value", "explanation": f"Evaluates query filtering and ordering for {clean_topic}."}]
             test_cases = [{"input": "Table Dataset", "expected_output": "Filtered Result Set"}]
         else:
-            starter = f"def {func_name}(nums: list[int], k: int = 1) -> list[int]:\n    \"\"\"Solve {clean_topic} optimal problem.\n    \n    Args:\n        nums: Input integer list\n        k: Parameter constraint\n    Returns:\n        Processed output list\n    \"\"\"\n    # Implement optimal algorithm\n    pass\n"
-            examples = [{"input": "nums = [4, 2, 1, 7, 8, 1, 2, 8, 1, 0], k = 3", "output": "[7, 8, 8]", "explanation": f"Applies optimal {clean_topic} window processing."}]
+            starter = (
+                f"def {func_name}(nums: list[int], k: int = 1) -> list[int]:\n"
+                f"    \"\"\"Return the maximum value in every contiguous sliding window of size k.\n\n"
+                f"    Args:\n"
+                f"        nums: List of integers\n"
+                f"        k: Window size (1 <= k <= len(nums))\n"
+                f"    Returns:\n"
+                f"        List of maximum values for each window position\n"
+                f"    \"\"\"\n"
+                f"    # Write your O(N) solution here\n"
+                f"    pass\n"
+            )
+            examples = [
+                {
+                    "input": "nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3",
+                    "output": "[3, 3, 5, 5, 6, 7]",
+                    "explanation": "Window positions: [1,3,-1]->3, [3,-1,-3]->3, [-1,-3,5]->5, [-3,5,3]->5, [5,3,6]->6, [3,6,7]->7.",
+                },
+                {
+                    "input": "nums = [1], k = 1",
+                    "output": "[1]",
+                    "explanation": "Only one window [1], so the maximum is [1].",
+                },
+            ]
             test_cases = [
-                {"input": "nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3", "expected_output": "[3, 3, 5, 5, 6, 7]"},
-                {"input": "nums = [1], k = 1", "expected_output": "[1]"},
+                {"input": "nums = [1, 3, -1, -3, 5, 3, 6, 7]\nk = 3", "expected_output": "[3, 3, 5, 5, 6, 7]"},
+                {"input": "nums = [1]\nk = 1", "expected_output": "[1]"},
+                {"input": "nums = [9, 10, 9, -7, -4, -8, 2, -6]\nk = 5", "expected_output": "[10, 10, 9, 2]"},
             ]
 
         parsed = {
-            "title": f"{clean_topic.title()} Algorithm",
+            "title": f"Sliding Window Maximum ({clean_topic.title()})",
             "category": clean_cat,
             "difficulty": clean_diff,
             "language": lang,
-            "description": f"### Problem Statement\nImplement an optimal algorithm for **{clean_topic}**.\n\n### Task\nGiven input parameters, process the dataset adhering strictly to optimal time and space constraints.\n\n### Constraints\n- Time Complexity: O(N) or O(N log N)\n- Space Complexity: O(N) or O(1) auxiliary",
+            "description": (
+                f"### Problem Statement\n"
+                f"You are given an array of integers `nums` and a sliding window of size `k` that moves from the very left of the array to the very right. "
+                f"You can only see the `k` numbers in the window, and each time the sliding window moves right by one position.\n\n"
+                f"### Task\n"
+                f"Implement `{func_name}(nums, k)` to return a list containing the **maximum value** in each sliding window of size `k`.\n\n"
+                f"### Constraints\n"
+                f"- `1 <= len(nums) <= 10^5`\n"
+                f"- `-10^4 <= nums[i] <= 10^4`\n"
+                f"- `1 <= k <= len(nums)`\n"
+                f"- Target Time Complexity: `O(N)` using a monotonic deque\n"
+                f"- Target Space Complexity: `O(k)`"
+            ),
             "starter_code": starter,
             "examples": examples,
             "test_cases": test_cases,
-            "explanation": f"Analyze problem invariants, evaluate data structures (such as hash maps, two pointers, or sliding windows), and optimize for both runtime and memory overhead.",
+            "explanation": "Maintain a monotonic decreasing deque of indices. Remove indices outside the current window (<= i - k) from the front, pop smaller values from the back, and record nums[deque[0]] once i >= k - 1.",
         }
 
     title = str(parsed.get("title", f"{clean_topic} Challenge")).strip()

@@ -245,10 +245,13 @@ if __name__ == '__main__':
         raw_input = {encoded_input_json}
         lines = [line.strip() for line in raw_input.strip().split('\\n') if line.strip()]
         
-        # Locate candidate entry point function
+        # Locate candidate entry point function (ignore imported classes/types like deque)
         funcs = [
             v for k, v in list(globals().items())
-            if callable(v) and not k.startswith('_') and k not in ('json', 'ast', 'sys')
+            if callable(v)
+            and type(v).__name__ == 'function'
+            and not k.startswith('_')
+            and k not in ('json', 'ast', 'sys')
         ]
         if not funcs:
             print("No function definition found.", file=sys.stderr)
@@ -256,17 +259,31 @@ if __name__ == '__main__':
         
         target_fn = funcs[-1]
         
-        # Parse arguments safely using literal_eval (no arbitrary eval)
+        # Parse arguments safely using AST (supports both newline-separated and comma-separated kwargs/args)
         args = []
-        for line in lines:
-            if '=' in line:
-                val_part = line.split('=', 1)[1].strip()
-            else:
-                val_part = line.strip()
-            try:
-                args.append(ast.literal_eval(val_part))
-            except Exception:
-                args.append(val_part)
+        parsed_via_ast = False
+        try:
+            joined = ", ".join(lines)
+            call_expr = ast.parse(f"_f({{joined}})", mode="eval").body
+            if isinstance(call_expr, ast.Call):
+                for a in call_expr.args:
+                    args.append(ast.literal_eval(a))
+                for kw in call_expr.keywords:
+                    args.append(ast.literal_eval(kw.value))
+                parsed_via_ast = True
+        except Exception:
+            args = []
+
+        if not parsed_via_ast:
+            for line in lines:
+                if '=' in line:
+                    val_part = line.split('=', 1)[1].strip()
+                else:
+                    val_part = line.strip()
+                try:
+                    args.append(ast.literal_eval(val_part))
+                except Exception:
+                    args.append(val_part)
                 
         res = target_fn(*args)
         if isinstance(res, (dict, list)):

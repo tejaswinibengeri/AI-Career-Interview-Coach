@@ -28,14 +28,16 @@ export default function Login() {
     setIsSubmitting(true);
     try {
       const response = await api.post<AuthResponseData>("/api/v1/auth/login", {
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password,
       });
 
       if (response.data) {
         login(response.data);
         const isAdmin = response.data.user?.role === "admin" || response.data.user?.is_superuser;
-        const destination = from !== "/dashboard" ? from : (isAdmin ? "/admin" : "/dashboard");
+        const destination = isAdmin
+          ? (from.startsWith("/admin") ? from : "/admin")
+          : (from !== "/dashboard" && !from.startsWith("/admin") ? from : "/dashboard");
         navigate(destination, { replace: true });
       }
     } catch (err) {
@@ -135,6 +137,7 @@ export default function Login() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={(e) => setEmail(e.target.value.trim())}
                     placeholder="you@example.com"
                     className="w-full rounded-xl bg-surface-800/80 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-surface-200/30 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
                   />

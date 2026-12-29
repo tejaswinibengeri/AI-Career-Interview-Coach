@@ -3,7 +3,9 @@ Real Job Search Service.
 Integrates with external JobProvider (Adzuna), caches normalized job listings, and handles saved bookmarks.
 """
 
+import hashlib
 import logging
+from urllib.parse import quote_plus
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,11 +51,87 @@ async def upsert_normalized_job(db: AsyncSession, item: NormalizedJobData) -> Jo
         job.description = item.description
         job.salary_min = item.salary_min
         job.salary_max = item.salary_max
+        job.salary_currency = item.salary_currency
         job.redirect_url = item.redirect_url
         if item.posted_at:
             job.posted_at = item.posted_at
 
     return job
+
+
+def _build_job_board_fallback_items(
+    query: str,
+    location: str,
+    is_remote: bool,
+) -> list[NormalizedJobData]:
+    """Build real external live-search cards (LinkedIn, Naukri, Indeed) as a resilient fallback."""
+    clean_query = (query or "").strip() or "Software Engineer"
+    clean_location = (location or "").strip() or ("Remote" if is_remote else "India")
+    role_label = f"{clean_query} (Remote)" if is_remote and "remote" not in clean_query.lower() else clean_query
+    location_label = clean_location if not is_remote or "remote" in clean_location.lower() else f"{clean_location} / Remote"
+
+    encoded_query = quote_plus(clean_query)
+    encoded_location = quote_plus(clean_location)
+    naukri_role_slug = "-".join(clean_query.lower().split())
+    naukri_loc_slug = "-".join(clean_location.lower().split())
+
+    remote_linkedin = "&f_WT=2" if is_remote else ""
+    remote_indeed = "&sc=0kf%3Aattr%28DSQF7%29%3B" if is_remote else ""
+
+    boards = [
+        (
+            "linkedin",
+            f"Live {role_label} Jobs on LinkedIn",
+            "LinkedIn Jobs",
+            f"https://www.linkedin.com/jobs/search/?keywords={encoded_query}&location={encoded_location}{remote_linkedin}",
+            (
+                f"Live job board search for {role_label} openings in {location_label} on LinkedIn. "
+                "Click Apply to browse current listings, filter by experience level, and apply directly."
+            ),
+        ),
+        (
+            "naukri",
+            f"Live {role_label} Jobs on Naukri",
+            "Naukri.com",
+            f"https://www.naukri.com/{quote_plus(naukri_role_slug)}-jobs-in-{quote_plus(naukri_loc_slug)}?k={encoded_query}&l={encoded_location}",
+            (
+                f"Live job board search for {role_label} openings in {location_label} on Naukri. "
+                "Click Apply to view verified recruiter postings and instant-apply roles."
+            ),
+        ),
+        (
+            "indeed",
+            f"Live {role_label} Jobs on Indeed",
+            "Indeed",
+            f"https://in.indeed.com/jobs?q={encoded_query}&l={encoded_location}{remote_indeed}",
+            (
+                f"Live job board search for {role_label} openings in {location_label} on Indeed. "
+                "Click Apply to explore recent company postings, salary estimates, and remote filters."
+            ),
+        ),
+    ]
+
+    items: list[NormalizedJobData] = []
+    for board_key, title, company, url, description in boards:
+        digest = hashlib.sha256(
+            f"{board_key}|{clean_query.lower()}|{clean_location.lower()}|{is_remote}".encode("utf-8")
+        ).hexdigest()[:16]
+        items.append(
+            NormalizedJobData(
+                external_id=f"board-{board_key}-{digest}",
+                provider=board_key,
+                title=title,
+                company=company,
+                location=location_label,
+                is_remote=is_remote or "remote" in clean_location.lower(),
+                description=description,
+                salary_min=None,
+                salary_max=None,
+                salary_currency=None,
+                redirect_url=url,
+            )
+        )
+    return items
 
 
 VERIFIED_JOB_SEED = [
@@ -137,31 +215,62 @@ async def search_and_cache_jobs(
         provider_failed = True
 
     if not raw_items:
-        # DB cache fallback
-        db_query = select(Job)
-        if query and query.strip():
-            pat = f"%{query.strip()}%"
-            db_query = db_query.where(Job.title.ilike(pat) | Job.description.ilike(pat) | Job.company.ilike(pat))
-        if location and location.strip():
-            db_query = db_query.where(Job.location.ilike(f"%{location.strip()}%"))
-        if is_remote:
-            db_query = db_query.where(Job.is_remote == True)
+        clean_query = (query or "").strip()
+        clean_location = (location or "").strip()
 
-        db_query = db_query.order_by(Job.created_at.desc()).offset((page - 1) * limit).limit(limit)
-        res = await db.execute(db_query)
-        cached_jobs = res.scalars().all()
+        def _build_cache_query(use_query: bool, use_location: bool):
+            stmt = select(Job)
+            if use_query and clean_query:
+                pat = f"%{clean_query}%"
+                stmt = stmt.where(
+                    Job.title.ilike(pat) | Job.description.ilike(pat) | Job.company.ilike(pat)
+                )
+            if use_location and clean_location:
+                stmt = stmt.where(Job.location.ilike(f"%{clean_location}%"))
+            if is_remote:
+                stmt = stmt.where(Job.is_remote == True)
+            return stmt.order_by(Job.created_at.desc()).offset((page - 1) * limit).limit(limit)
 
-        if not cached_jobs and provider_failed:
-            raise AppException(
-                message="Job search is temporarily unavailable. Please try again later.",
-                status_code=503,
-            )
+        exact_query = _build_cache_query(use_query=True, use_location=True)
+        res = await db.execute(exact_query)
+        cached_jobs = list(res.scalars().all())
+        used_broadened_cache = False
 
         if not cached_jobs:
             await seed_verified_jobs_if_empty(db)
-            res = await db.execute(db_query)
-            cached_jobs = res.scalars().all()
+            res = await db.execute(exact_query)
+            cached_jobs = list(res.scalars().all())
 
+        # Broaden cache search if exact match returned nothing
+        if not cached_jobs and clean_query and clean_location:
+            res = await db.execute(_build_cache_query(use_query=True, use_location=False))
+            cached_jobs = list(res.scalars().all())
+            if cached_jobs:
+                used_broadened_cache = True
+
+        if not cached_jobs and clean_location:
+            res = await db.execute(_build_cache_query(use_query=False, use_location=True))
+            cached_jobs = list(res.scalars().all())
+            if cached_jobs:
+                used_broadened_cache = True
+
+        # Ensure users never hit a 503 dead-end: synthesize live LinkedIn/Naukri/Indeed search cards
+        board_jobs: list[Job] = []
+        if page == 1 and (not cached_jobs or used_broadened_cache or provider_failed):
+            fallback_items = _build_job_board_fallback_items(
+                query=clean_query,
+                location=clean_location,
+                is_remote=is_remote,
+            )
+            existing_ids = {j.external_id for j in cached_jobs}
+            for item in fallback_items:
+                if item.external_id not in existing_ids:
+                    board_jobs.append(await upsert_normalized_job(db, item))
+            if board_jobs:
+                await db.commit()
+
+        # Put live job-board links first when exact cache had no results, otherwise append
+        combined_jobs = (board_jobs + cached_jobs) if (not cached_jobs or used_broadened_cache) else (cached_jobs + board_jobs)
 
         saved_ids_query = select(SavedJob.job_id).where(SavedJob.user_id == user.id)
         saved_res = await db.execute(saved_ids_query)
@@ -185,7 +294,7 @@ async def search_and_cache_jobs(
                 is_saved=(j.id in saved_job_ids),
                 created_at=j.created_at,
             )
-            for j in cached_jobs
+            for j in combined_jobs[:limit]
         ]
 
     # Get user's saved job IDs for bookmark status calculation

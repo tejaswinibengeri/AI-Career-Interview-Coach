@@ -58,11 +58,19 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_exception_handler(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        logger.warning("Validation error: %s", exc.errors())
+        errors = exc.errors()
+        logger.warning("Validation error: %s", errors)
+        message = "Request validation failed"
+        if errors:
+            first_msg = str(errors[0].get("msg", "")).strip()
+            if first_msg.startswith("Value error, "):
+                first_msg = first_msg[len("Value error, "):].strip()
+            if first_msg:
+                message = first_msg
         return _error_response(
             status_code=422,
-            message="Request validation failed",
-            details=exc.errors(),
+            message=message,
+            details=errors,
         )
 
     @app.exception_handler(Exception)

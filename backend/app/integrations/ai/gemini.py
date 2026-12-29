@@ -10,6 +10,7 @@ Connects to the Gemini API (generativelanguage.googleapis.com) with:
   • Persistent httpx connection pool & in-memory LRU/TTL response cache
 """
 
+import base64
 import hashlib
 import logging
 import time
@@ -509,6 +510,127 @@ class GeminiProvider(AIProvider):
                 logger.warning("%s Trying next Gemini model...", msg)
 
         summary = "All Gemini models unavailable: " + (" | ".join(errors) or "No Gemini models configured.")
+        if had_connection_error:
+            raise ConnectionError(summary)
+        raise RuntimeError(summary)
+
+    async def transcribe_audio(
+        self, audio_bytes: bytes, mime_type: str = "audio/webm"
+    ) -> str:
+        """Transcribe recorded interview audio via Gemini multimodal inlineData."""
+        if not self.api_key:
+            raise ConnectionError(
+                "GEMINI_API_KEY is not configured. Set GEMINI_API_KEY in your environment variables."
+            )
+        if not audio_bytes:
+            return ""
+
+        clean_mime = (mime_type or "audio/webm").split(";")[0].strip().lower()
+        if clean_mime.startswith("video/webm"):
+            clean_mime = "audio/webm"
+        if not clean_mime:
+            clean_mime = "audio/webm"
+
+        audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+        payload: dict[str, Any] = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "text": (
+                                "Transcribe the candidate's spoken interview answer accurately into clean plain text. "
+                                "Return ONLY the verbatim transcript with natural punctuation and capitalization—no commentary, "
+                                "labels, or markdown. If the audio contains no intelligible speech, return an empty string."
+                            )
+                        },
+                        {
+                            "inlineData": {
+                                "mimeType": clean_mime,
+                                "data": audio_b64,
+                            }
+                        },
+                    ],
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.0,
+                "maxOutputTokens": 2048,
+            },
+        }
+
+        chain = self.model_chain
+        non_cooled = [m for m in chain if not _is_in_cooldown(m)]
+        active_chain = non_cooled or sorted(chain, key=lambda m: _model_cooldowns.get(m, 0.0))
+
+        errors: list[str] = []
+        had_connection_error = False
+
+        for model_name in active_chain:
+            try:
+                t0 = time.monotonic()
+                result = await self._generate_with_model(
+                    model_name=model_name,
+                    payload=payload,
+                    call_timeout=20.0,
+                )
+                elapsed = time.monotonic() - t0
+                _model_cooldowns.pop(model_name, None)
+                self.last_used_provider = "gemini"
+                self.last_used_model = model_name
+                logger.info(
+                    "Transcribed audio with Gemini '%s' in %.2fs (%d bytes).",
+                    model_name,
+                    elapsed,
+                    len(audio_bytes),
+                )
+                return result.strip()
+            except PermissionError as exc:
+                raise RuntimeError(str(exc)) from exc
+            except httpx.ConnectError:
+                had_connection_error = True
+                _mark_cooldown(model_name, self.cooldown_seconds)
+                msg = f"Cannot connect to Gemini API for audio model '{model_name}'."
+                errors.append(msg)
+                logger.warning("%s Trying next Gemini model...", msg)
+            except httpx.TimeoutException:
+                had_connection_error = True
+                _mark_cooldown(model_name, self.cooldown_seconds)
+                msg = f"Gemini audio model '{model_name}' timed out."
+                errors.append(msg)
+                logger.warning("%s Trying next Gemini model...", msg)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in (429, 503):
+                    _mark_cooldown(model_name, min(self.cooldown_seconds, 30.0))
+                elif exc.response.status_code >= 500 or exc.response.status_code == 404:
+                    _mark_cooldown(model_name, self.cooldown_seconds)
+                msg = (
+                    f"Gemini audio model '{model_name}' failed with status "
+                    f"{exc.response.status_code}: {exc.response.text[:200]}"
+                )
+                errors.append(msg)
+                logger.warning("%s Trying next Gemini model...", msg)
+            except RuntimeError as exc:
+                err_text = str(exc)
+                if "returned an empty response" in err_text.lower():
+                    _model_cooldowns.pop(model_name, None)
+                    self.last_used_provider = "gemini"
+                    self.last_used_model = model_name
+                    return ""
+                if "503" in err_text or "429" in err_text:
+                    _mark_cooldown(model_name, min(self.cooldown_seconds, 30.0))
+                elif "404" in err_text:
+                    _mark_cooldown(model_name, self.cooldown_seconds)
+                errors.append(err_text)
+                logger.warning("%s Trying next Gemini model...", err_text)
+            except Exception as exc:
+                msg = f"Gemini audio model '{model_name}' error: {exc}"
+                errors.append(msg)
+                logger.warning("%s Trying next Gemini model...", msg)
+
+        summary = "All Gemini models unavailable for transcription: " + (
+            " | ".join(errors) or "No Gemini models configured."
+        )
         if had_connection_error:
             raise ConnectionError(summary)
         raise RuntimeError(summary)

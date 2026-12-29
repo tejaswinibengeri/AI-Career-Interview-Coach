@@ -3,10 +3,12 @@ AI Mock Interview API Router.
 """
 
 from typing import List
-from fastapi import APIRouter, Depends, Body, status
+from fastapi import APIRouter, Depends, Body, File, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_db
+from app.core.exceptions import AppException
+from app.integrations.ai import get_ai_provider
 from app.models.user import User
 from app.schemas.interview import (
     CreateInterviewSessionRequest,
@@ -62,6 +64,48 @@ async def list_interviews(
         status="success",
         message="Interview sessions retrieved successfully.",
         data=sessions,
+    )
+
+
+@router.post(
+    "/transcribe",
+    response_model=APIEnvelope[dict[str, str]],
+    status_code=status.HTTP_200_OK,
+    summary="Transcribe recorded interview audio via Gemini",
+)
+async def transcribe_audio_answer(
+    audio: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> APIEnvelope[dict[str, str]]:
+    """Transcribe an uploaded interview audio recording using Gemini multimodal STT."""
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise AppException(message="Audio recording is empty.", status_code=400)
+    if len(audio_bytes) > 15 * 1024 * 1024:
+        raise AppException(message="Audio recording is too large (max 15 MB).", status_code=400)
+
+    provider = get_ai_provider()
+    if not hasattr(provider, "transcribe_audio"):
+        raise AppException(
+            message="Audio transcription is not supported by the active AI provider.",
+            status_code=503,
+        )
+
+    try:
+        transcript = await provider.transcribe_audio(
+            audio_bytes,
+            mime_type=audio.content_type or "audio/webm",
+        )
+    except (ConnectionError, PermissionError, RuntimeError) as exc:
+        raise AppException(
+            message=f"Audio transcription temporarily unavailable: {exc}",
+            status_code=503,
+        ) from exc
+
+    return APIEnvelope(
+        status="success",
+        message="Audio transcribed successfully.",
+        data={"transcript": transcript},
     )
 
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api, { APIError, type InterviewEvaluationData, type InterviewSessionData } from "../lib/api";
 import { useVoiceInterview } from "../hooks/useVoiceInterview";
@@ -23,8 +23,13 @@ export default function InterviewSession() {
   const [voiceModeEnabled, setVoiceModeEnabled] = useState<boolean>(false);
   const {
     isVoiceSupported,
+    isSpeechRecognitionSupported,
+    isSpeechSynthesisSupported,
     isSpeaking,
     isListening,
+    isTranscribing,
+    recordingMode,
+    silenceCountdown,
     voiceError,
     setVoiceError,
     speakText,
@@ -33,6 +38,8 @@ export default function InterviewSession() {
     stopListening,
     cancelVoice,
   } = useVoiceInterview();
+
+  const submittingRef = useRef<boolean>(false);
 
 
   // Active evaluation response for current step feedback
@@ -88,50 +95,38 @@ export default function InterviewSession() {
 
   const currentQ = session?.current_question;
 
-  // Auto-speak question when voice mode is ON and new question appears
-  useEffect(() => {
-    if (voiceModeEnabled && currentQ && !lastEvaluation) {
-      speakText(currentQ.question_text);
-    }
-    return () => {
-      stopSpeaking();
-    };
-  }, [currentQ?.id, voiceModeEnabled, lastEvaluation]);
+  const submitAnswerText = async (answerText: string) => {
+    if (!currentQ || !session || submittingRef.current) return;
 
-  const handleSubmitAnswer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentQ || !session) return;
+    const trimmed = answerText.trim();
+    if (!trimmed || trimmed.length < 5) {
+      setEvalError("Please speak or type a substantive answer before submitting.");
+      return;
+    }
 
     if (isListening) {
       stopListening();
     }
     stopSpeaking();
 
-    if (!userAnswer.trim() || userAnswer.trim().length < 5) {
-      setEvalError("Please speak or type a substantive answer before submitting.");
-      return;
-    }
-
+    submittingRef.current = true;
     setSubmitting(true);
     setEvalError(null);
 
     try {
-      const res = await api.submitInterviewAnswer(session.id, currentQ.id, userAnswer.trim());
+      const res = await api.submitInterviewAnswer(session.id, currentQ.id, trimmed);
       if (res.data) {
         setSession(res.data);
         const justAnswered = res.data.questions.find((q) => q.id === currentQ.id);
         if (justAnswered?.evaluation) {
           setLastEvaluation(justAnswered.evaluation);
-          if (voiceModeEnabled) {
-            speakText(`Score: ${justAnswered.evaluation.overall_score} percent. ${justAnswered.evaluation.feedback}`);
-          }
         } else {
           setLastEvaluation(null);
         }
 
         setUserAnswer("");
 
-        if (res.data.status === "completed") {
+        if (res.data.status === "completed" && !voiceModeEnabled) {
           setTimeout(() => {
             navigate(`/interview/${session.id}/results`);
           }, 4000);
@@ -144,8 +139,71 @@ export default function InterviewSession() {
         setEvalError(`Failed to evaluate answer. Please verify ${providerLabel} is available and try again.`);
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  };
+
+  // Hands-free Question effect: read question aloud, then auto-listen with 15s silence auto-submit
+  useEffect(() => {
+    if (!voiceModeEnabled || !currentQ || lastEvaluation || submitting) return;
+
+    let cancelled = false;
+    speakText(currentQ.question_text, () => {
+      if (cancelled || !isSpeechRecognitionSupported) return;
+      void startListening(
+        (text) => {
+          setUserAnswer(text);
+        },
+        "",
+        {
+          silenceTimeoutMs: 15000,
+          onSilenceAutoSubmit: (finalText) => {
+            if (!cancelled && finalText.trim().length >= 5) {
+              void submitAnswerText(finalText);
+            }
+          },
+        }
+      );
+    });
+
+    return () => {
+      cancelled = true;
+      stopSpeaking();
+      stopListening();
+    };
+  }, [currentQ?.id, voiceModeEnabled, lastEvaluation]);
+
+  // Hands-free Evaluation feedback effect: read feedback aloud, then auto-advance to next question/results
+  useEffect(() => {
+    if (!voiceModeEnabled || !lastEvaluation) return;
+
+    let cancelled = false;
+    let advanceTimer: number | null = null;
+    speakText(
+      `Score: ${lastEvaluation.overall_score} percent. ${lastEvaluation.feedback}`,
+      () => {
+        if (cancelled) return;
+        advanceTimer = window.setTimeout(() => {
+          if (!cancelled) {
+            handleNextQuestion();
+          }
+        }, 1500);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      if (advanceTimer !== null) {
+        window.clearTimeout(advanceTimer);
+      }
+      stopSpeaking();
+    };
+  }, [lastEvaluation, voiceModeEnabled]);
+
+  const handleSubmitAnswer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitAnswerText(userAnswer);
   };
 
   const handleNextQuestion = () => {
@@ -161,9 +219,22 @@ export default function InterviewSession() {
     if (isListening) {
       stopListening();
     } else {
-      startListening((text) => {
-        setUserAnswer(text);
-      });
+      startListening(
+        (text) => {
+          setUserAnswer(text);
+        },
+        userAnswer,
+        voiceModeEnabled
+          ? {
+              silenceTimeoutMs: 15000,
+              onSilenceAutoSubmit: (finalText) => {
+                if (finalText.trim().length >= 5) {
+                  void submitAnswerText(finalText);
+                }
+              },
+            }
+          : undefined
+      );
     }
   };
 
@@ -440,11 +511,13 @@ export default function InterviewSession() {
               {/* TTS Read Aloud Button */}
               <button
                 type="button"
+                disabled={!isSpeechSynthesisSupported}
+                title={!isSpeechSynthesisSupported ? "Text-to-speech is not supported in this browser" : undefined}
                 onClick={() => {
                   if (isSpeaking) stopSpeaking();
                   else speakText(currentQ.question_text);
                 }}
-                className={`px-3 py-1 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${
                   isSpeaking
                     ? "bg-purple-600/30 text-purple-300 border-purple-500/40 animate-pulse"
                     : "bg-surface-800 text-surface-200/80 border-white/10 hover:text-white"
@@ -501,7 +574,19 @@ export default function InterviewSession() {
                   </label>
                   {isListening && (
                     <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[10px] font-extrabold animate-pulse">
-                      🔴 Live Voice Transcribing...
+                      {recordingMode === "gemini"
+                        ? "🔴 Recording Audio (Gemini AI STT)..."
+                        : "🔴 Live Voice Transcribing..."}
+                    </span>
+                  )}
+                  {isListening && silenceCountdown !== null && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-extrabold">
+                      ⏱️ Auto-submitting in {silenceCountdown}s...
+                    </span>
+                  )}
+                  {isTranscribing && !isListening && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-extrabold animate-pulse">
+                      ✨ Transcribing with Gemini AI...
                     </span>
                   )}
                 </div>
@@ -510,14 +595,21 @@ export default function InterviewSession() {
                 <button
                   type="button"
                   onClick={handleToggleVoiceRecording}
-                  disabled={!isVoiceSupported}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  disabled={!isSpeechRecognitionSupported || isTranscribing}
+                  title={!isSpeechRecognitionSupported ? "Speech recognition is not supported in this browser" : undefined}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${
                     isListening
                       ? "bg-red-600 text-white border-red-400 shadow-lg shadow-red-600/30 animate-pulse"
                       : "bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border-purple-500/40"
                   }`}
                 >
-                  <span>{isListening ? "⏹️ Stop Recording" : "🎙️ Speak Answer (STT)"}</span>
+                  <span>
+                    {isTranscribing
+                      ? "⏳ Transcribing..."
+                      : isListening
+                      ? "⏹️ Stop Recording"
+                      : "🎙️ Speak Answer (STT)"}
+                  </span>
                 </button>
               </div>
 

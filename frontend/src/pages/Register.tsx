@@ -44,7 +44,7 @@ export default function Register() {
     try {
       const response = await api.post<AuthResponseData>("/api/v1/auth/register", {
         name: name.trim(),
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password,
       });
 
@@ -135,6 +135,7 @@ export default function Register() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onBlur={(e) => setEmail(e.target.value.trim())}
                   placeholder="alex@example.com"
                   className="w-full rounded-xl bg-surface-800/80 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-surface-200/30 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
                 />

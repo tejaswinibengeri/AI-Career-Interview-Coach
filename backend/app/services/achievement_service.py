@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.achievement import Achievement, UserAchievement
 from app.models.coding import CodingSubmission
-from app.models.interview import InterviewEvaluation, InterviewQuestion, InterviewSession
+from app.models.interview import (
+    InterviewAnswer,
+    InterviewEvaluation,
+    InterviewQuestion,
+    InterviewSession,
+)
 from app.models.learning_resource import UserLearningProgress
 from app.models.resume import ResumeVersion
 from app.models.resume_analysis import ResumeAnalysis
@@ -156,7 +161,8 @@ async def evaluate_and_get_user_achievements(
         for sess in completed_interviews:
             q_res = await db.execute(
                 select(func.avg(InterviewEvaluation.overall_score))
-                .join(InterviewEvaluation.question)
+                .join(InterviewAnswer, InterviewEvaluation.answer_id == InterviewAnswer.id)
+                .join(InterviewQuestion, InterviewAnswer.question_id == InterviewQuestion.id)
                 .where(InterviewQuestion.session_id == sess.id)
             )
             avg_s = q_res.scalar()

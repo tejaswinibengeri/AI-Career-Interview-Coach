@@ -166,8 +166,13 @@ export default function Profile() {
     setPasswordSuccessMsg(null);
     setPasswordErrorMsg(null);
 
-    if (newPassword.length < 6) {
-      setPasswordErrorMsg("New password must be at least 6 characters.");
+    if (newPassword.length < 8) {
+      setPasswordErrorMsg("New password must be at least 8 characters long.");
+      return;
+    }
+
+    if (!/[A-Za-z]/.test(newPassword) || !/[0-9\W]/.test(newPassword)) {
+      setPasswordErrorMsg("New password must contain at least one letter and one digit or special character.");
       return;
     }
 
@@ -642,7 +647,7 @@ export default function Profile() {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+                placeholder="Min. 8 characters (letter + number/symbol)"
                 className="w-full rounded-xl bg-surface-800/80 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-surface-200/30 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
               />
             </div>
